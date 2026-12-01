@@ -4,7 +4,7 @@ product_photo_studio.settings:
     _form: '\Drupal\product_photo_studio\Form\SettingsForm'
     _title: 'Product Photo Studio settings'
   requirements:
-    _permission: 'administer site configuration'
+    _permission: 'administer product photo studio'
 
 product_photo_studio.overview:
   path: '/product-studio'
@@ -12,7 +12,7 @@ product_photo_studio.overview:
     _controller: '\Drupal\product_photo_studio\Controller\ProductPhotoStudioController::overview'
     _title: 'Product Photo Studio'
   requirements:
-    _permission: 'access content'
+    _permission: 'use product photo studio'
 
 product_photo_studio.generate:
   path: '/product-studio/generate'
@@ -20,7 +20,7 @@ product_photo_studio.generate:
     _form: '\Drupal\product_photo_studio\Form\GenerateForm'
     _title: 'Generate a studio photo'
   requirements:
-    _permission: 'access content'
+    _permission: 'use product photo studio'
 
 product_photo_studio.reviews:
   path: '/admin/content/product-studio/reviews'
@@ -28,4 +28,4 @@ product_photo_studio.reviews:
     _form: '\Drupal\product_photo_studio\Form\ReviewForm'
     _title: 'Review studio photos'
   requirements:
-    _permission: 'access content'
+    _permission: 'review product photo studio results'

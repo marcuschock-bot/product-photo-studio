@@ -148,3 +148,15 @@ The project is furniture-focused (cabinets, mattresses, sofas). Changes:
 - Local commit exists: `4d15e44` "Product Photo Studio Day 1-2: module, generation, review workflow" (18 files, no secrets, no local-only files).
 - GitHub CLI `gh` is installed but the `marcuschock-bot` token is invalid/expired and the sandbox cannot resolve `api.github.com` (no network).
 - The repo has NOT been created/pushed yet. Next agent or user should run `gh auth login -h github.com` (as `marcuschock-bot`), then `gh repo create marcuschock-bot/product-photo-studio --private --source=. --remote=origin --push`.
+
+### Company-grade polish (2026-12-01)
+
+Module hardened for distribution:
+
+- `product_photo_studio.permissions.yml`: three proper permissions (use / review / administer) with `restrict access` on admin.
+- Routes now use those permissions instead of `access content` / `administer site configuration`.
+- README.md: install steps, API key setup (DDEV + Apache), permissions table, model recommendations.
+- CHANGELOG.md: 1.0.0-alpha1 notes + known limitations.
+- `.info.yml`: version `1.0.0-alpha1`, package `Media`.
+- Admin navigation: review queue link under Content, "Generate a studio photo" action button.
+- Installable archive built at `/tmp/product_photo_studio-1.0.0-alpha1.tar.gz` for upload via Extend → Install new module.

@@ -3,3 +3,9 @@ product_photo_studio.settings:
   description: 'Image generation provider settings.'
   route_name: product_photo_studio.settings
   parent: system.admin_config_media
+
+product_photo_studio.reviews:
+  title: 'Studio photo reviews'
+  description: 'Review and publish generated studio photos.'
+  route_name: product_photo_studio.reviews
+  parent: system.admin_content

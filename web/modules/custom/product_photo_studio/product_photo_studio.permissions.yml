@@ -1,0 +1,12 @@
+'administer product photo studio':
+  title: 'Administer Product Photo Studio settings'
+  description: 'Configure providers, models, and API key variable names.'
+  restrict access: true
+
+'use product photo studio':
+  title: 'Use Product Photo Studio'
+  description: 'Upload photos and generate studio images.'
+
+'review product photo studio results':
+  title: 'Review and publish studio photos'
+  description: 'Approve, edit, or publish generated images from the review queue.'

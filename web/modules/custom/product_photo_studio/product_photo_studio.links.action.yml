@@ -1,0 +1,6 @@
+product_photo_studio.generate_action:
+  title: 'Generate a studio photo'
+  route_name: product_photo_studio.generate
+  appears_on:
+    - product_photo_studio.overview
+    - product_photo_studio.reviews

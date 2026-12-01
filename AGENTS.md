@@ -142,3 +142,9 @@ The project is furniture-focused (cabinets, mattresses, sofas). Changes:
 - New route `/admin/content/product-studio/reviews` shows a review queue: preview, editable title/description, publish checkbox. Approving sets the media to published.
 - Generate form redirects to the review queue instead of the Media Library.
 - Studio CSS added: card-based review grid, centered intro, mobile responsive.
+
+### Git / GitHub state (2026-12-01)
+
+- Local commit exists: `4d15e44` "Product Photo Studio Day 1-2: module, generation, review workflow" (18 files, no secrets, no local-only files).
+- GitHub CLI `gh` is installed but the `marcuschock-bot` token is invalid/expired and the sandbox cannot resolve `api.github.com` (no network).
+- The repo has NOT been created/pushed yet. Next agent or user should run `gh auth login -h github.com` (as `marcuschock-bot`), then `gh repo create marcuschock-bot/product-photo-studio --private --source=. --remote=origin --push`.

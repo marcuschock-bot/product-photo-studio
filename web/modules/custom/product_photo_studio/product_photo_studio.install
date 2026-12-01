@@ -1,0 +1,54 @@
+<?php
+
+/**
+ * @file
+ * Install and update hooks for Product Photo Studio.
+ */
+
+declare(strict_types=1);
+
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+
+/**
+ * Adds the studio_generated flag to image media.
+ */
+function product_photo_studio_install(): void {
+  _product_photo_studio_ensure_flag();
+}
+
+/**
+ * Adds the flag for sites that installed before 1.0.0-alpha2.
+ */
+function product_photo_studio_update_1001(): void {
+  _product_photo_studio_ensure_flag();
+}
+
+/**
+ * Creates field_studio_generated on the image media bundle.
+ */
+function _product_photo_studio_ensure_flag(): void {
+  $storage = FieldStorageConfig::loadByName('media', 'field_studio_generated');
+  if ($storage === NULL) {
+    FieldStorageConfig::create([
+      'entity_type' => 'media',
+      'field_name' => 'field_studio_generated',
+      'type' => 'boolean',
+      'settings' => ['on_label' => 'Studio generated', 'off_label' => 'Not studio generated'],
+      'cardinality' => 1,
+      'locked' => FALSE,
+      'persist_with_no_fields' => FALSE,
+    ])->save();
+  }
+  $config = FieldConfig::loadByName('media', 'image', 'field_studio_generated');
+  if ($config === NULL) {
+    FieldConfig::create([
+      'field_name' => 'field_studio_generated',
+      'entity_type' => 'media',
+      'bundle' => 'image',
+      'label' => 'Studio generated',
+      'required' => FALSE,
+      'default_value' => [['value' => 0]],
+    ])->save();
+  }
+}

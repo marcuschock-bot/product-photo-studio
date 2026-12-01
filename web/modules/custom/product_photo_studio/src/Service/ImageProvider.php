@@ -162,6 +162,7 @@ final class ImageProvider {
       'bundle' => 'image',
       'uid' => \Drupal::currentUser()->id(),
       'status' => 0,
+      'field_studio_generated' => 1,
       'name' => mb_substr(preg_split('/[.\n]/', $description, 2)[0] ?: 'Studio product photo', 0, 255),
       'field_media_image' => [
         'target_id' => $file->id(),

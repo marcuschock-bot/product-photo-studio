@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-alpha2 (2026-12-01)
+
+- Review queue now shows only studio-generated drafts via a dedicated `field_studio_generated` flag on image media
+- Granular permissions: use / review / administer
+- README, this changelog, and an installable archive
+
 ## 1.0.0-alpha1 (2026-12-01)
 
 First working release.
@@ -15,5 +21,4 @@ First working release.
 
 ### Known limitations
 
-- Review queue shows all unpublished image media, not only Product Photo Studio drafts
 - One reference photo per generated image; multi-angle fusion is future work

@@ -32,7 +32,7 @@ final class ReviewForm extends FormBase {
       ->accessCheck(FALSE)
       ->condition('bundle', 'image')
       ->condition('status', 0)
-      
+      ->condition('field_studio_generated', 1)
       ->sort('created', 'DESC')
       ->range(0, 20);
     $ids = $query->execute();

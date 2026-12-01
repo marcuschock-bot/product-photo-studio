@@ -160,3 +160,9 @@ Module hardened for distribution:
 - `.info.yml`: version `1.0.0-alpha1`, package `Media`.
 - Admin navigation: review queue link under Content, "Generate a studio photo" action button.
 - Installable archive built at `/tmp/product_photo_studio-1.0.0-alpha1.tar.gz` for upload via Extend → Install new module.
+
+### 1.0.0-alpha2 (2026-12-01): review queue precision
+
+- New `field_studio_generated` boolean on image media (install hook + update_1001 for existing sites).
+- Generated media set the flag at creation; the review queue filters on it, so it shows only Product Photo Studio drafts even on busy sites.
+- Archive rebuilt: `/tmp/product_photo_studio-1.0.0-alpha2.tar.gz`.

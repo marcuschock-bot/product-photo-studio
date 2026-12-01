@@ -56,12 +56,24 @@ final class ReviewForm extends FormBase {
         '#type' => 'container',
         '#attributes' => ['class' => ['studio-review-item']],
       ];
-      $form['items'][$mid]['preview'] = [
-        '#theme' => 'image_style',
-        '#style_name' => 'medium',
-        '#uri' => $image ? $image->get('target_id')->entity->getFileUri() : NULL,
-        '#alt' => 'Draft preview',
-      ];
+      $file = NULL;
+      if ($image) {
+        $fid = $image->get('target_id')->getValue();
+        $file = $fid ? \Drupal::entityTypeManager()->getStorage('file')->load($fid) : NULL;
+      }
+      if ($file) {
+        $form['items'][$mid]['preview'] = [
+          '#theme' => 'image_style',
+          '#style_name' => 'medium',
+          '#uri' => $file->getFileUri(),
+          '#alt' => 'Draft preview',
+        ];
+      }
+      else {
+        $form['items'][$mid]['preview'] = [
+          '#markup' => '<p class="studio-empty">Missing image file (skipped).</p>',
+        ];
+      }
       $form['items'][$mid]['name'] = [
         '#type' => 'textfield',
         '#title' => $this->t('Title'),

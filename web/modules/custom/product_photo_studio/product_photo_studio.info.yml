@@ -1,0 +1,7 @@
+name: Product Photo Studio
+type: module
+description: 'Generate studio product photos and SEO descriptions from phone uploads.'
+package: Custom
+core_version_requirement: ^11
+php: 8.3
+configure: product_photo_studio.settings

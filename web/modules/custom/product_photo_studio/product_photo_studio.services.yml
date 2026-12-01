@@ -1,0 +1,8 @@
+services:
+  product_photo_studio.image_provider:
+    class: Drupal\product_photo_studio\Service\ImageProvider
+    arguments:
+      - '@http_client'
+      - '@config.factory'
+      - '@file_system'
+      - '@entity_type.manager'

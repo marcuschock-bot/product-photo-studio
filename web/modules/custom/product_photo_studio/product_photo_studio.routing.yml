@@ -1,0 +1,31 @@
+product_photo_studio.settings:
+  path: '/admin/config/media/product-photo-studio'
+  defaults:
+    _form: '\Drupal\product_photo_studio\Form\SettingsForm'
+    _title: 'Product Photo Studio settings'
+  requirements:
+    _permission: 'administer site configuration'
+
+product_photo_studio.overview:
+  path: '/product-studio'
+  defaults:
+    _controller: '\Drupal\product_photo_studio\Controller\ProductPhotoStudioController::overview'
+    _title: 'Product Photo Studio'
+  requirements:
+    _permission: 'access content'
+
+product_photo_studio.generate:
+  path: '/product-studio/generate'
+  defaults:
+    _form: '\Drupal\product_photo_studio\Form\GenerateForm'
+    _title: 'Generate a studio photo'
+  requirements:
+    _permission: 'access content'
+
+product_photo_studio.reviews:
+  path: '/admin/content/product-studio/reviews'
+  defaults:
+    _form: '\Drupal\product_photo_studio\Form\ReviewForm'
+    _title: 'Review studio photos'
+  requirements:
+    _permission: 'access content'

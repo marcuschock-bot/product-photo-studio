@@ -1,0 +1,5 @@
+product_photo_studio.settings:
+  title: 'Product Photo Studio'
+  description: 'Image generation provider settings.'
+  route_name: product_photo_studio.settings
+  parent: system.admin_config_media

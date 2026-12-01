@@ -1,0 +1,49 @@
+/* Product Photo Studio UI */
+
+.product-photo-studio,
+.studio-intro {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.studio-intro {
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: #4a5568;
+  margin-bottom: 1.5rem;
+}
+
+.studio-review-item {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
+}
+
+.studio-review-item .form-item {
+  margin-bottom: 0.75rem;
+}
+
+.studio-review-item img {
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.studio-empty {
+  text-align: center;
+  padding: 3rem 0;
+  color: #718096;
+  font-size: 1.1rem;
+}
+
+@media (max-width: 640px) {
+  .studio-review-item {
+    grid-template-columns: 1fr;
+  }
+}

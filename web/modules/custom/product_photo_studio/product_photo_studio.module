@@ -1,0 +1,32 @@
+<?php
+
+/**
+ * @file
+ * Primary module file for Product Photo Studio.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Routing\RouteMatchInterface;
+
+/**
+ * Implements hook_help().
+ */
+function product_photo_studio_help(string $route_name, RouteMatchInterface $route_match): array {
+  return match ($route_name) {
+    'help.page.product_photo_studio' => [
+      '#markup' => '<p>Product Photo Studio turns phone product photos into clean studio images.</p>',
+    ],
+    default => [],
+  };
+}
+
+/**
+ * Implements hook_page_attachments() to load the studio stylesheet.
+ */
+function product_photo_studio_page_attachments(array &$attachments): void {
+  $route = \Drupal::routeMatch()->getRouteName() ?? '';
+  if (str_starts_with($route, 'product_photo_studio.')) {
+    $attachments['#attached']['library'][] = 'product_photo_studio/studio';
+  }
+}

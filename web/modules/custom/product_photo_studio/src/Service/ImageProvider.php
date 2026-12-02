@@ -108,6 +108,7 @@ final class ImageProvider {
       return is_string($text) ? trim($text) : '';
     }
     catch (GuzzleException $e) {
+      \Drupal::logger('product_photo_studio')->warning('Description API failed: @msg', ['@msg' => $e->getMessage()]);
       return '';
     }
   }

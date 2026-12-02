@@ -27,6 +27,17 @@ final class ReviewForm extends FormBase {
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $form['#attached']['library'][] = 'product_photo_studio/studio';
 
+    if (!\Drupal::service('entity_field.manager')->getFieldDefinitions('media', 'image')['field_studio_generated'] ?? FALSE) {
+      \Drupal::service('entity_field.manager')->clearCachedFieldDefinitions();
+    }
+    $definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('media', 'image');
+    if (!isset($definitions['field_studio_generated'])) {
+      $form['empty'] = [
+        '#markup' => '<p class="studio-empty">Setup incomplete: the <code>field_studio_generated</code> field is missing. Run <code>ddev drush updb -y</code> to create it.</p>',
+      ];
+      return $form;
+    }
+
     $storage = \Drupal::entityTypeManager()->getStorage('media');
     $query = $storage->getQuery()
       ->accessCheck(FALSE)

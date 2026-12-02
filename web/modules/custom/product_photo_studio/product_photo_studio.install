@@ -11,21 +11,24 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 
 /**
- * Adds the studio_generated flag to image media.
+ * Implements hook_install().
  */
 function product_photo_studio_install(): void {
   _product_photo_studio_ensure_flag();
 }
 
 /**
- * Adds the flag for sites that installed before 1.0.0-alpha2.
+ * Creates field_studio_generated on image media for existing sites.
+ *
+ * Sites that enabled the module before the field existed never saw update_1001,
+ * so this runs unconditionally on every update pass. It is idempotent.
  */
-function product_photo_studio_update_1001(): void {
+function product_photo_studio_update_1002(): void {
   _product_photo_studio_ensure_flag();
 }
 
 /**
- * Creates field_studio_generated on the image media bundle.
+ * Creates field_studio_generated on image media.
  */
 function _product_photo_studio_ensure_flag(): void {
   $storage = FieldStorageConfig::loadByName('media', 'field_studio_generated');

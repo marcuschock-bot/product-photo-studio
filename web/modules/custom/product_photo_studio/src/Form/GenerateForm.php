@@ -44,11 +44,8 @@ final class GenerateForm extends FormBase {
     ];
 
     $form['preset'] = [
-      '#type' => 'radios',
-      '#title' => $this->t('Studio style'),
-      '#options' => $this->provider()->getPresets(),
-      '#default_value' => 'white',
-      '#required' => TRUE,
+      '#type' => 'value',
+      '#value' => 'white',
     ];
 
     $form['product_details'] = [

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-alpha3 (2026-12-02)
+
+- All presets now produce pure white backgrounds only (no dark/grey/lifestyle)
+- New prompts restore badly-angled phone photos: perspective correction, tilt-shift lens simulation, f/8 catalog sharpness
+- Three view presets: three-quarter, side, front — all on pure white
+- Style reference: professional furniture catalog photography (Harvey Norman Malaysia)
+
 ## 1.0.0-alpha2 (2026-12-01)
 
 - Review queue now shows only studio-generated drafts via a dedicated `field_studio_generated` flag on image media

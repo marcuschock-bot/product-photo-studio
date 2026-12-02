@@ -47,7 +47,7 @@ final class GenerateForm extends FormBase {
       '#type' => 'radios',
       '#title' => $this->t('Studio style'),
       '#options' => $this->provider()->getPresets(),
-      '#default_value' => 'neutral',
+      '#default_value' => 'white',
       '#required' => TRUE,
     ];
 

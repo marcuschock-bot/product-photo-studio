@@ -19,10 +19,9 @@ use Psr\Http\Message\ResponseInterface;
 final class ImageProvider {
 
   private const PROMPTS = [
-    'neutral' => 'Using the supplied reference image of a real product, output a clean e-commerce studio photograph of the exact same product (same shape, proportions, colors, packaging, logo, and visible text). Preserve the product shape, proportions, colors, packaging, logo, and visible text. Change only the background and lighting. Use a neutral light background, soft studio lighting, and a subtle natural shadow.',
-    'dark' => 'Create a premium e-commerce studio photograph using the supplied product photo as the reference. Preserve the product shape, proportions, colors, packaging, logo, and visible text. Change only the background and lighting. Use a dark charcoal background, dramatic rim lighting, and a subtle reflection.',
-    'lifestyle' => 'Create a lifestyle e-commerce photograph using the supplied product photo as the reference. Preserve the product shape, proportions, colors, packaging, logo, and visible text. Change only the background and lighting. Use a soft neutral lifestyle background and natural window-style lighting.',
-    'white' => 'Create a pure white e-commerce catalog photograph using the supplied product photo as the reference. Preserve the product shape, proportions, colors, packaging, logo, and visible text. Change only the background and lighting. Use a pure white background, even softbox lighting, and no shadow.',
+    'white' => 'Using the supplied reference image as the sole source of the product appearance, restore this badly-angled phone photo into a professionally composed e-commerce catalog photograph. Correct the perspective distortion: straighten vertical edges, level the sensor, and use lens shift framing as a full-frame architectural photograph with a 50mm tilt-shift lens, camera set back far enough to fit the whole product. Keep the camera height just above the product surface so the top, front, and sides are all easy to read. Preserve the product shape, proportions, colors, materials, construction, logo, and visible text exactly. Remove the distorted near-to-far perspective from the source photo. Change only the background and lighting: use a pure clean white background (#ffffff) with large even diffused softbox lighting, gentle contact shadow beneath the product, neutral white balance, and natural color. Simulate f/8 catalog photography with the whole product in sharp focus. Render believable fabric weave, seams, and texture. Avoid heavy blur, halos, artificial gloss, and oversharpening. Landscape 16:9 composition with breathing room around the product silhouette. No captions, logos, watermarks, borders, or graphics. Style reference: harveynorman.com.my catalog product photography.',
+    'white_side' => 'Using the supplied reference image as the sole source of the product appearance, restore this badly-angled phone photo into a professionally composed e-commerce catalog photograph from a three-quarter side view. Correct the perspective distortion: straighten vertical edges, level the sensor, and keep the product length-to-width ratio faithful. Preserve the product shape, proportions, colors, materials, construction, logo, and visible text exactly. Change only the background and lighting: use a pure clean white background (#ffffff) with large even diffused softbox lighting, gentle contact shadow beneath the product, neutral white balance, and natural color. Simulate f/8 catalog photography with the whole product in sharp focus. Render believable fabric weave, seams, and texture. Landscape 16:9 composition with breathing room around the product silhouette. No captions, logos, watermarks, borders, or graphics.',
+    'white_front' => 'Using the supplied reference image as the sole source of the product appearance, restore this badly-angled phone photo into a professionally composed e-commerce catalog photograph shot straight-on from the front at product height. Correct the perspective distortion: straighten vertical edges and level the sensor. Preserve the product shape, proportions, colors, materials, construction, logo, and visible text exactly. Change only the background and lighting: use a pure clean white background (#ffffff) with large even diffused softbox lighting, gentle contact shadow beneath the product, neutral white balance, and natural color. Simulate f/8 catalog photography with the whole product in sharp focus. Landscape 16:9 composition with breathing room around the product silhouette. No captions, logos, watermarks, borders, or graphics.',
   ];
 
   public function __construct(
@@ -34,10 +33,9 @@ final class ImageProvider {
 
   public function getPresets(): array {
     return [
-      'neutral' => 'Neutral studio',
-      'dark' => 'Dark premium',
-      'lifestyle' => 'Lifestyle',
-      'white' => 'Pure white',
+      'white' => 'Pure white — three-quarter view',
+      'white_side' => 'Pure white — side view',
+      'white_front' => 'Pure white — front view',
     ];
   }
 
@@ -67,7 +65,7 @@ final class ImageProvider {
         'headers' => ['Authorization' => 'Bearer ' . $apiKey],
         'multipart' => [
           ['name' => 'model', 'contents' => (string) $config->get('image_model')],
-          ['name' => 'prompt', 'contents' => self::PROMPTS[$preset] ?? self::PROMPTS['neutral']],
+          ['name' => 'prompt', 'contents' => self::PROMPTS[$preset] ?? self::PROMPTS['white']],
           ['name' => 'image', 'contents' => fopen($path, 'r'), 'filename' => basename($path), 'headers' => ['Content-Type' => 'image/jpeg']],
         ],
         'timeout' => 300,

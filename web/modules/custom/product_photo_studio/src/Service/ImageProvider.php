@@ -20,11 +20,9 @@ final class ImageProvider {
 
   private const PROMPTS = [
     'white' => <<<'PROMPT'
-Re-photograph the supplied furniture as a realistic long-lens studio product photograph. Rebuild the perspective from a distant camera on the same viewing bearing. Place it at least ten times the furniture's front-to-back depth away, then zoom to fill the frame. For parallel edges of equal physical length running across the frame, aim for the rear edge to span 90–100% of the matching front edge. A rectangular mattress seen from the foot should have nearly equal widths at the pillow and foot ends. Preserve real tapers, curves and differences in component size.
+Edit the primary photo into one premium furniture catalog photograph. Keep its visible faces, elevation and framing intent. Use a distant camera and long-lens perspective to reduce excessive foreground magnification while retaining believable depth. Level accidental roll and straighten bowed edges only where the underlying parts are straight. Preserve deliberate curves, tapers, padding, proportions and component thickness.
 
-Match the upload's visible faces and orientation. For a corner shot, show the front, the same full side and some top in a slightly elevated three-quarter composition. Keep the same near corner and the same direction of recession. For a centered front shot, align the camera with the centerline and keep the depth edges receding symmetrically. Keep profile and rear shots in their respective views. Retain visible depth through overlapping surfaces and edge direction, with upright verticals.
-
-Keep the whole product sharp with soft even studio light, accurate materials, colors, markings, bedding and proportions. Center it with comfortable margins in a landscape 16:9 composition. Fill every pixel outside the product, including gaps between legs, with opaque solid white (#FFFFFF). Remove the room, floor, seams, reflections and external shadows. Preserve shading on the product.
+Preserve material grain, stitching, hardware, colors, bedding and on-product items. Use neutral soft studio light, a seamless pure white background and subtle contact shadows. Remove the room, tiles and clutter. Give a full-product view breathing room and preserve an intentional detail crop. Compare the result with the source for the same visible side, elevation and silhouette.
 PROMPT,
   ];
 
@@ -111,21 +109,26 @@ PROMPT,
       'side' => 'Broadside side view showing the long side.',
       'overhead' => 'Overhead view looking down at the product.',
       'detail' => 'Close-up detail crop of the visible feature.',
-      default => 'Three-quarter view from the corner visible in the source.',
+      'three-quarter' => 'Three-quarter view from the same corner, with the same visible rail or side.',
+      default => 'Follow the visible faces and their positions in the source.',
     };
     $elevation = match ($view['elevation']) {
       'low' => 'Low camera, near product-base height.',
       'high' => 'Elevated camera looking down at the product.',
-      default => 'Level camera at product height.',
+      'level' => 'Level camera at product height.',
+      default => 'Match the source elevation.',
     };
     $framing = str_contains(strtolower($view['framing'] ?? ''), 'detail')
       ? 'Detail crop framing matching the source.'
       : 'Full-product catalog framing with breathing room.';
+    $correction = trim((string) ($view['correction'] ?? ''));
     $landmarks = trim((string) ($view['landmarks'] ?? ''));
 
-    return $base . "\nVIEW TO PRESERVE\nExpected view: " . $viewText . "\nCamera elevation: " . $elevation
+    return "VIEW TO PRESERVE\nExpected view: " . $viewText . "\nCamera elevation: " . $elevation
       . "\nVisible faces and landmarks: " . ($landmarks !== '' ? $landmarks : 'as visible in the source image')
       . "\nFraming intent: " . $framing
+      . "\nOptical correction for this photo: " . ($correction ?: 'Correct only distortion evident in this source.')
+      . "\n" . $base
       . "\nKeep the camera on the same side of the product and preserve the view class. Maintain the same near corner, visible long side, and direction of depth. Make small leveling corrections only. Before finalizing, verify the view and silhouette match this specification; if the output rotated to a different view, correct it.";
   }
 
@@ -146,7 +149,7 @@ PROMPT,
           'messages' => [
             ['role' => 'system', 'content' => 'You analyze product photos for an image editing pipeline. Reply ONLY with compact JSON, no markdown.'],
             ['role' => 'user', 'content' => [
-              ['type' => 'text', 'text' => 'Analyze this furniture photo. Determine the camera viewpoint relative to the product. Reply exactly as JSON: {"view":"front|rear|side|three-quarter|overhead|detail","elevation":"low|level|high","landmarks":"one or two sentences using image-left and image-right for visible features","framing":"full product or detail crop"}. Landmarks must describe what is visible: which end or face is centered, which long side is visible, and the direction of depth. Do not guess product dimensions.'],
+              ['type' => 'text', 'text' => 'Analyze this furniture photo. Determine the camera viewpoint relative to the product. Reply exactly as JSON: {"view":"front|rear|side|three-quarter|overhead|detail|unknown","elevation":"low|level|high|unknown","landmarks":"one or two sentences using image-left and image-right for visible features","correction":"one concrete optical correction based on visible product edges, or retain perspective if balanced","framing":"full product or detail crop"}. Landmarks must describe what is visible: which end or face is centered, which long side is visible, and the direction of depth. A centered footboard with the headboard directly behind it is front-facing even when the mattress top is visible. Use unknown when evidence is weak. Do not guess product dimensions.'],
               ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $mime . ';base64,' . $data]],
             ]],
           ],
@@ -165,7 +168,8 @@ PROMPT,
       }
       return [
         'view' => (string) $parsed['view'],
-        'elevation' => (string) ($parsed['elevation'] ?? 'level'),
+        'elevation' => (string) ($parsed['elevation'] ?? 'unknown'),
+        'correction' => is_string($parsed['correction'] ?? NULL) ? $parsed['correction'] : '',
         'landmarks' => (string) ($parsed['landmarks'] ?? ''),
         'framing' => (string) ($parsed['framing'] ?? 'full product'),
       ];

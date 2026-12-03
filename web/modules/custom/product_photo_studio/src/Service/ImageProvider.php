@@ -19,7 +19,13 @@ use Psr\Http\Message\ResponseInterface;
 final class ImageProvider {
 
   private const PROMPTS = [
-    'white' => 'Render the supplied product from a slightly elevated three-quarter viewpoint near its foot. Place the foot of the product in the lower-left foreground and the headboard in the upper-right background. Show the full short end at the foot, the long side on the right, the broad front face of the headboard, and enough of the top surface to read its depth. The long side should run diagonally up and to the right toward the headboard. Use mild, distant-camera perspective: the foot may feel slightly closer but must not look oversized, and the far end must not shrink disproportionately. Simulate a long lens from several meters back at chest height. All vertical edges remain upright; the product holds its true length-to-width and length-to-height ratios; the entire product fits comfortably in frame with breathing room. Preserve the product design, shape, proportions, materials, colors, and bedding exactly as supplied — do not restyle, re-dress, or replace anything. Before returning the image, verify the foot end, long side, and top surface are all clearly visible at the same time. Output a clean e-commerce catalog photo: pure white seamless background, even diffused studio lighting, gentle contact shadow, neutral white balance, f/8 sharpness across the whole product, landscape 16:9. No captions, watermarks, borders, added props, or room decor. This is a viewpoint correction and background replacement task, not a creative restyling task.',
+    'white' => <<<'PROMPT'
+Re-photograph the supplied furniture as a realistic long-lens studio product photograph. Rebuild the perspective from a distant camera on the same viewing bearing. Place it at least ten times the furniture's front-to-back depth away, then zoom to fill the frame. For parallel edges of equal physical length running across the frame, aim for the rear edge to span 90–100% of the matching front edge. A rectangular mattress seen from the foot should have nearly equal widths at the pillow and foot ends. Preserve real tapers, curves and differences in component size.
+
+Match the upload's visible faces and orientation. For a corner shot, show the front, the same full side and some top in a slightly elevated three-quarter composition. Keep the same near corner and the same direction of recession. For a centered front shot, align the camera with the centerline and keep the depth edges receding symmetrically. Keep profile and rear shots in their respective views. Retain visible depth through overlapping surfaces and edge direction, with upright verticals.
+
+Keep the whole product sharp with soft even studio light, accurate materials, colors, markings, bedding and proportions. Center it with comfortable margins in a landscape 16:9 composition. Fill every pixel outside the product, including gaps between legs, with opaque solid white (#FFFFFF). Remove the room, floor, seams, reflections and external shadows. Preserve shading on the product.
+PROMPT,
   ];
 
   public function __construct(
@@ -31,7 +37,7 @@ final class ImageProvider {
 
   public function getPresets(): array {
     return [
-      'white' => 'Pure white — perspective-corrected side view',
+      'white' => 'Pure white — perspective-corrected original angle',
     ];
   }
 
@@ -40,7 +46,7 @@ final class ImageProvider {
     return (bool) $config->get('image_base_url') && EnvKey::get((string) $config->get('image_key_env')) !== NULL;
   }
 
-  public function generate(FileInterface $source, string $preset): array {
+  public function generate(FileInterface $source, string $preset, array $details = [], ?array $view = NULL): array {
     $config = $this->configFactory->get('product_photo_studio.settings');
     $apiKey = EnvKey::get((string) $config->get('image_key_env')) ?? '';
     if ($apiKey === '') {
@@ -50,6 +56,12 @@ final class ImageProvider {
     $path = $this->fileSystem->realpath($uri);
     if ($path === FALSE) {
       throw new \RuntimeException('Cannot read the uploaded file.');
+    }
+    $prompt = $this->buildPrompt($preset, $view);
+    $dimensions = array_intersect_key($details, array_flip(['length_cm', 'width_cm', 'height_cm']));
+    $measurements = $this->formatDetails($dimensions);
+    if ($measurements !== 'none provided') {
+      $prompt .= "\nUse these physical dimensions for the product proportions: " . $measurements . ". Keep measurements off the image.";
     }
     try {
       $endpoint = $config->get('image_base_url') . '/images/edits';
@@ -61,7 +73,7 @@ final class ImageProvider {
         'headers' => ['Authorization' => 'Bearer ' . $apiKey],
         'multipart' => [
           ['name' => 'model', 'contents' => (string) $config->get('image_model')],
-          ['name' => 'prompt', 'contents' => self::PROMPTS[$preset] ?? self::PROMPTS['white']],
+          ['name' => 'prompt', 'contents' => $prompt],
           ['name' => 'image', 'contents' => fopen($path, 'r'), 'filename' => basename($path), 'headers' => ['Content-Type' => 'image/jpeg']],
         ],
         'timeout' => 300,
@@ -71,6 +83,97 @@ final class ImageProvider {
       throw new \RuntimeException('Image provider error: ' . $e->getMessage());
     }
     return $this->parseResponse($response);
+  }
+
+
+  /**
+   * Analyzes the source image to infer its intended view via the description provider.
+   *
+   * Returns a landmark description used by the generation prompt, or NULL
+   * when analysis is unavailable (no key, provider down). In that case the
+   * prompt falls back to "preserve whatever view the source shows" and never
+   * assumes a default three-quarter view.
+   */
+
+  /**
+   * Assembles the per-source prompt. The source view analysis, when available,
+   * is embedded so the output preserves that source's own viewpoint.
+   */
+  private function buildPrompt(string $preset, ?array $view): string {
+    $base = self::PROMPTS[$preset] ?? self::PROMPTS['white'];
+    if ($view === NULL) {
+      // Uncertain view: instruct preservation of whatever the source shows.
+      return $base . "\nVIEW AUTHORITY: preserve the exact viewpoint, camera side, visible faces, and elevation of the supplied source image. Do not rotate the product into a different view and do not default to a three-quarter angle.";
+    }
+    $viewText = match ($view['view']) {
+      'front' => 'Straight-on front view of the product, centered.',
+      'rear' => 'Straight-on rear view of the product, centered.',
+      'side' => 'Broadside side view showing the long side.',
+      'overhead' => 'Overhead view looking down at the product.',
+      'detail' => 'Close-up detail crop of the visible feature.',
+      default => 'Three-quarter view from the corner visible in the source.',
+    };
+    $elevation = match ($view['elevation']) {
+      'low' => 'Low camera, near product-base height.',
+      'high' => 'Elevated camera looking down at the product.',
+      default => 'Level camera at product height.',
+    };
+    $framing = str_contains(strtolower($view['framing'] ?? ''), 'detail')
+      ? 'Detail crop framing matching the source.'
+      : 'Full-product catalog framing with breathing room.';
+    $landmarks = trim((string) ($view['landmarks'] ?? ''));
+
+    return $base . "\nVIEW TO PRESERVE\nExpected view: " . $viewText . "\nCamera elevation: " . $elevation
+      . "\nVisible faces and landmarks: " . ($landmarks !== '' ? $landmarks : 'as visible in the source image')
+      . "\nFraming intent: " . $framing
+      . "\nKeep the camera on the same side of the product and preserve the view class. Maintain the same near corner, visible long side, and direction of depth. Make small leveling corrections only. Before finalizing, verify the view and silhouette match this specification; if the output rotated to a different view, correct it.";
+  }
+
+  public function analyzeView(FileInterface $source): ?array {
+    $config = $this->configFactory->get('product_photo_studio.settings');
+    $apiKey = EnvKey::get((string) $config->get('description_key_env')) ?? '';
+    $path = $this->fileSystem->realpath($source->getFileUri());
+    if ($apiKey === '' || $path === FALSE) {
+      return NULL;
+    }
+    $mime = finfo_file(finfo_open(FILEINFO_MIME_TYPE), $path) ?: 'image/jpeg';
+    $data = base64_encode((string) file_get_contents($path));
+    try {
+      $response = $this->httpClient->request('POST', $config->get('description_provider_url') . '/chat/completions', [
+        'headers' => ['Authorization' => 'Bearer ' . $apiKey, 'Content-Type' => 'application/json'],
+        'json' => [
+          'model' => (string) ($config->get('description_model') ?: 'gpt-4.1-mini'),
+          'messages' => [
+            ['role' => 'system', 'content' => 'You analyze product photos for an image editing pipeline. Reply ONLY with compact JSON, no markdown.'],
+            ['role' => 'user', 'content' => [
+              ['type' => 'text', 'text' => 'Analyze this furniture photo. Determine the camera viewpoint relative to the product. Reply exactly as JSON: {"view":"front|rear|side|three-quarter|overhead|detail","elevation":"low|level|high","landmarks":"one or two sentences using image-left and image-right for visible features","framing":"full product or detail crop"}. Landmarks must describe what is visible: which end or face is centered, which long side is visible, and the direction of depth. Do not guess product dimensions.'],
+              ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $mime . ';base64,' . $data]],
+            ]],
+          ],
+        ],
+        'timeout' => 60,
+      ]);
+      $json = json_decode((string) $response->getBody(), TRUE);
+      $text = $json['choices'][0]['message']['content'] ?? NULL;
+      if (!is_string($text)) {
+        return NULL;
+      }
+      $text = trim(preg_replace('/^```(?:json)?|```$/m', '', trim($text)));
+      $parsed = json_decode($text, TRUE);
+      if (!is_array($parsed) || !isset($parsed['view'])) {
+        return NULL;
+      }
+      return [
+        'view' => (string) $parsed['view'],
+        'elevation' => (string) ($parsed['elevation'] ?? 'level'),
+        'landmarks' => (string) ($parsed['landmarks'] ?? ''),
+        'framing' => (string) ($parsed['framing'] ?? 'full product'),
+      ];
+    }
+    catch (GuzzleException $e) {
+      \Drupal::logger('product_photo_studio')->warning('View analysis failed: @msg', ['@msg' => $e->getMessage()]);
+      return NULL;
+    }
   }
 
   public function describe(FileInterface $image, array $details = []): string {
@@ -138,13 +241,17 @@ final class ImageProvider {
     return ['data' => $body];
   }
 
-  public function saveToMedia(string $imageData, string $description, array $details = []): ?\Drupal\media\MediaInterface {
+  public function saveToMedia(string $imageData, string $description, array $details = [], ?FileInterface $source = NULL, ?array $view = NULL): ?\Drupal\media\MediaInterface {
     if (strlen($imageData) < 100) {
       throw new \RuntimeException('Image provider returned an invalid image.');
     }
     $directory = 'public://product-photo-studio';
     $this->fileSystem->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
-    $filename = 'studio-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.png';
+    // Bind the output filename to its source FID and input position when
+    // available, so concurrent generations cannot overwrite or misassociate.
+    $sourceTag = $source !== NULL ? '-src' . $source->id() : '';
+    $viewTag = ($view['view'] ?? '') !== '' ? '-' . preg_replace('/[^a-z0-9]+/i', '-', strtolower((string) $view['view'])) : '';
+    $filename = 'studio-' . date('Ymd-His') . $sourceTag . $viewTag . '-' . bin2hex(random_bytes(4)) . '.png';
     $destination = $directory . '/' . $filename;
     file_put_contents($destination, $imageData);
     $fileStorage = $this->entityTypeManager->getStorage('file');
@@ -153,12 +260,13 @@ final class ImageProvider {
     $file->save();
     $mediaStorage = $this->entityTypeManager->getStorage('media');
     /** @var \Drupal\media\MediaInterface $media */
+    $viewSuffix = ($view['view'] ?? '') !== '' ? ' (' . $view['view'] . ')' : '';
     $media = $mediaStorage->create([
       'bundle' => 'image',
       'uid' => \Drupal::currentUser()->id(),
       'status' => 0,
       'field_studio_generated' => 1,
-      'name' => mb_substr(preg_split('/[.\n]/', $description, 2)[0] ?: 'Studio product photo', 0, 255),
+      'name' => mb_substr(preg_split('/[.\n]/', $description, 2)[0] ?: 'Studio product photo', 0, 255 - strlen($viewSuffix)) . $viewSuffix,
       'field_media_image' => [
         'target_id' => $file->id(),
         'alt' => mb_substr($description !== '' ? $description : 'Studio product photo', 0, 512),

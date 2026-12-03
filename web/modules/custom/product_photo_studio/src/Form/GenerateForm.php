@@ -110,32 +110,37 @@ final class GenerateForm extends FormBase {
     }
 
     $provider = $this->provider();
-    $files = \Drupal::entityTypeManager()->getStorage('file')->loadMultiple($fids);
+    // loadMultiple() returns entities keyed by ascending ID, losing the user's
+    // input order. Re-order by the submitted FID sequence so output follows input.
+    $fileStorage = \Drupal::entityTypeManager()->getStorage('file');
+    $loaded = $fileStorage->loadMultiple($fids);
+    $files = array_map(fn($fid) => $loaded[$fid] ?? NULL, $fids);
+    $files = array_values(array_filter($files, fn($f) => $f !== NULL));
     $results = 0;
-    $errors = [];
     $details = (array) $form_state->getValue('product_details');
 
     foreach ($files as $file) {
       try {
-        $generated = $provider->generate($file, $preset);
+        // Analyze each source independently so its own viewpoint drives its output.
+        $view = $provider->analyzeView($file);
+        $generated = $provider->generate($file, $preset, $details, $view);
         $description = $provider->describe($file, $details);
-        $media = $provider->saveToMedia($generated['data'], $description, $details);
+        $media = $provider->saveToMedia($generated['data'], $description, $details, $file, $view);
         if ($media !== NULL) {
           $results++;
         }
       }
       catch (\RuntimeException $e) {
-        $errors[] = $e->getMessage();
+        $this->messenger()->addError($this->t('Could not generate a studio photo for %filename: @error', [
+          '%filename' => $file->getFilename(),
+          '@error' => $e->getMessage(),
+        ]));
       }
     }
 
     if ($results > 0) {
       $this->messenger()->addStatus($this->t('Generated @count studio photo(s). They are saved as unpublished drafts for admin review.', ['@count' => $results]));
       $form_state->setRedirectUrl(Url::fromRoute('product_photo_studio.reviews'));
-      return;
-    }
-    foreach ($errors as $error) {
-      $this->messenger()->addError($error);
     }
   }
 

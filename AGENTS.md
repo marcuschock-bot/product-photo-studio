@@ -174,3 +174,9 @@ The vision analysis now identifies furniture type (bed/sofa/cabinet/mattress/cha
 ### Upload fix (2026-12-03)
 
 Re-uploading the same filename (WhatsApp images reuse names) failed with 'already exists' because all uploads shared one temporary directory. The upload location is now a unique per-session subdirectory, so the same file can be uploaded any number of times.
+
+### Visual review + model switch (2026-12-03)
+
+- Uncommitted local work integrated: automated visual review (before/after comparison via the description provider with retry-on-defect), 4K PNG post-processing via GD, per-MIME upload headers.
+- "Automated visual review was inconclusive" warning is expected behavior when the comparison model cannot give a confident pass/fail — it routes the draft to human review rather than guessing. It appears when ILMU's vision model returns an ambiguous verdict or the API call fails.
+- Default image model switched to GPT Image 2.5 (gptimage) — requires a paid Pollinations balance. Klein remains available as the free option. Change models at /admin/config/media/product-photo-studio.

@@ -20,9 +20,9 @@ final class ImageProvider {
 
   private const PROMPTS = [
     'white' => <<<'PROMPT'
-Edit the primary photo into one premium furniture catalog photograph. Keep its visible faces, elevation and framing intent. Use a distant camera and long-lens perspective to reduce excessive foreground magnification while retaining believable depth. Level accidental roll and straighten bowed edges only where the underlying parts are straight. Preserve deliberate curves, tapers, padding, proportions and component thickness.
+Edit the primary photo into one premium furniture catalog photograph. Keep its visible faces, elevation and framing intent. Create a high-resolution 4K catalog photograph. Use a distant camera and long-lens perspective to reduce excessive foreground magnification while retaining believable depth. Level accidental roll and straighten bowed edges only where the underlying parts are straight. Preserve deliberate curves, tapers, padding, proportions and component thickness.
 
-Preserve material grain, stitching, hardware, colors, bedding and on-product items. Use neutral soft studio light, a seamless pure white background and subtle contact shadows. Remove the room, tiles and clutter. Give a full-product view breathing room and preserve an intentional detail crop. Compare the result with the source for the same visible side, elevation and silhouette.
+Preserve material grain, stitching, hardware, colors, bedding and on-product items. Use neutral soft studio light, a classic seamless pure white (#FFFFFF) background and a subtle contact shadow directly beneath the product. Remove the room, tiles and clutter. Give a full-product view breathing room and preserve an intentional detail crop. Compare the result with the source for the same visible side, elevation and silhouette.
 PROMPT,
   ];
 
@@ -61,6 +61,21 @@ PROMPT,
     if ($measurements !== 'none provided') {
       $prompt .= "\nUse these physical dimensions for the product proportions: " . $measurements . ". Keep measurements off the image.";
     }
+    $feedback = '';
+    for ($attempt = 0; $attempt < 2; $attempt++) {
+      $result = $this->editImage($path, $prompt . $feedback, $apiKey);
+      $review = $this->reviewEdit($path, $result['data']);
+      if ($review['verdict'] !== 'retry') {
+        $result['visual_review'] = $review['verdict'];
+        return $result;
+      }
+      $feedback = "\nCorrect this observed defect in the previous attempt: " . $review['reason'];
+    }
+    throw new \RuntimeException('Visual review rejected the second edit: ' . $review['reason']);
+  }
+
+  private function editImage(string $path, string $prompt, string $apiKey): array {
+    $config = $this->configFactory->get('product_photo_studio.settings');
     try {
       $endpoint = $config->get('image_base_url') . '/images/edits';
       if (!str_contains($endpoint, '/v1/')) {
@@ -72,7 +87,7 @@ PROMPT,
         'multipart' => [
           ['name' => 'model', 'contents' => (string) $config->get('image_model')],
           ['name' => 'prompt', 'contents' => $prompt],
-          ['name' => 'image', 'contents' => fopen($path, 'r'), 'filename' => basename($path), 'headers' => ['Content-Type' => 'image/jpeg']],
+          ['name' => 'image', 'contents' => fopen($path, 'r'), 'filename' => basename($path), 'headers' => ['Content-Type' => mime_content_type($path) ?: 'application/octet-stream']],
         ],
         'timeout' => 300,
       ]);
@@ -85,13 +100,55 @@ PROMPT,
 
 
   /**
-   * Analyzes the source image to infer its intended view via the description provider.
-   *
-   * Returns a landmark description used by the generation prompt, or NULL
-   * when analysis is unavailable (no key, provider down). In that case the
-   * prompt falls back to "preserve whatever view the source shows" and never
-   * assumes a default three-quarter view.
+   * Compares the rendered pixels against the original before saving a draft.
    */
+  private function reviewEdit(string $path, string $candidate): array {
+    $image = @getimagesizefromstring($candidate);
+    if ($image === FALSE) {
+      throw new \RuntimeException('Image provider returned unreadable image data.');
+    }
+    $config = $this->configFactory->get('product_photo_studio.settings');
+    $key = EnvKey::get((string) $config->get('description_key_env'));
+    $manual = ['verdict' => 'manual'];
+    if (!$key) {
+      return $manual;
+    }
+
+    $instruction = <<<'REVIEW'
+Image 1 is the original furniture photo. Image 2 is the candidate catalog edit. Compare their actual pixels. First compare visible faces, the near corner, image-left/right rail, camera elevation and crop. A centered bed from the foot should still have the headboard directly behind the footboard. Opposite corner shots must retain their own rail. Then inspect the candidate for exaggerated foreground size relative to corresponding equal-width parts farther away, warped straight seams, lost product length, altered hardware or bedding, floating feet and remaining room or tiles. Allow natural depth, designed taper and contact shadows. If a clear defect is visible, return {"verdict":"retry","reason":"specific visible defect and its correction"}. If the evidence is ambiguous use {"verdict":"manual"}. Otherwise use {"verdict":"pass"}. Return only JSON.
+REVIEW;
+    $content = [['type' => 'text', 'text' => $instruction]];
+    $source = file_get_contents($path);
+    if ($source === FALSE) {
+      return $manual;
+    }
+    foreach ([[mime_content_type($path), $source], [$image['mime'], $candidate]] as [$mime, $bytes]) {
+      $content[] = ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $mime . ';base64,' . base64_encode($bytes)]];
+    }
+    try {
+      $response = $this->httpClient->request('POST', $config->get('description_provider_url') . '/chat/completions', [
+        'headers' => ['Authorization' => 'Bearer ' . $key],
+        'json' => [
+          'model' => $config->get('description_model') ?: 'gpt-4.1-mini',
+          'messages' => [['role' => 'user', 'content' => $content]],
+        ],
+        'timeout' => 60,
+      ]);
+      $body = json_decode((string) $response->getBody(), TRUE);
+      $text = $body['choices'][0]['message']['content'] ?? NULL;
+      $review = is_string($text) ? json_decode(trim($text), TRUE) : NULL;
+      if (($review['verdict'] ?? NULL) === 'pass') {
+        return ['verdict' => 'pass'];
+      }
+      if (($review['verdict'] ?? NULL) === 'retry' && is_string($review['reason'] ?? NULL) && trim($review['reason']) !== '') {
+        return ['verdict' => 'retry', 'reason' => mb_substr(trim($review['reason']), 0, 600)];
+      }
+    }
+    catch (GuzzleException $e) {
+      \Drupal::logger('product_photo_studio')->warning('Visual comparison unavailable. The draft requires manual review.');
+    }
+    return $manual;
+  }
 
   /**
    * Assembles the per-source prompt. The source view analysis, when available,
@@ -256,6 +313,44 @@ PROMPT,
     return ['data' => $body];
   }
 
+  /**
+   * Delivers an opaque PNG at 4K UHD or larger in the original orientation.
+   */
+  private function prepareCatalogPng(string $data): string {
+    $source = @imagecreatefromstring($data);
+    if ($source === FALSE) {
+      throw new \RuntimeException('Could not decode the generated product photo.');
+    }
+    $width = imagesx($source);
+    $height = imagesy($source);
+    $scale = max(1, 3840 / max($width, $height));
+    $scaledWidth = (int) round($width * $scale);
+    $scaledHeight = (int) round($height * $scale);
+    $canvasWidth = max(2160, $scaledWidth);
+    $canvasHeight = max(2160, $scaledHeight);
+    $canvas = imagecreatetruecolor($canvasWidth, $canvasHeight);
+    if ($canvas === FALSE) {
+      throw new \RuntimeException('Could not allocate the 4K product canvas.');
+    }
+    imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+    $left = intdiv($canvasWidth - $scaledWidth, 2);
+    $top = intdiv($canvasHeight - $scaledHeight, 2);
+    if (!imagecopyresampled($canvas, $source, $left, $top, 0, 0, $scaledWidth, $scaledHeight, $width, $height)) {
+      throw new \RuntimeException('Could not resize the generated product photo.');
+    }
+    unset($source);
+    ob_start();
+    try {
+      if (!imagepng($canvas, NULL, 4)) {
+        throw new \RuntimeException('Could not encode the studio PNG.');
+      }
+      return (string) ob_get_contents();
+    }
+    finally {
+      ob_end_clean();
+    }
+  }
+
   public function saveToMedia(string $imageData, string $description, array $details = [], ?FileInterface $source = NULL, ?array $view = NULL): ?\Drupal\media\MediaInterface {
     if (strlen($imageData) < 100) {
       throw new \RuntimeException('Image provider returned an invalid image.');
@@ -272,7 +367,10 @@ PROMPT,
     $viewTag = $viewParts !== [] ? '-' . preg_replace('/[^a-z0-9]+/i', '-', strtolower(implode('-', $viewParts))) : '';
     $filename = 'studio-' . date('Ymd-His') . $sourceTag . $viewTag . '-' . bin2hex(random_bytes(4)) . '.png';
     $destination = $directory . '/' . $filename;
-    file_put_contents($destination, $imageData);
+    $imageData = $this->prepareCatalogPng($imageData);
+    if (file_put_contents($destination, $imageData) !== strlen($imageData)) {
+      throw new \RuntimeException('Could not save the complete 4K studio photo.');
+    }
     $fileStorage = $this->entityTypeManager->getStorage('file');
     /** @var \Drupal\file\FileInterface $file */
     $file = $fileStorage->create(['uri' => $destination, 'status' => 1, 'uid' => \Drupal::currentUser()->id()]);

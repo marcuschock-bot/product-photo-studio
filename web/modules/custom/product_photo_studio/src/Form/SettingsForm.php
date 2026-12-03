@@ -31,12 +31,13 @@ final class SettingsForm extends ConfigFormBase {
       '#type' => 'select',
       '#title' => $this->t('Image model'),
       '#options' => [
-        'klein' => 'FLUX.2 Klein 4B (free tier, reference images)',
+        'gptimage' => 'GPT Image 2.5 (paid balance, highest quality)',
         'nanobanana' => 'Nano Banana (paid balance, high quality)',
-        'gptimage' => 'GPT Image (paid balance only)',
         'seedream' => 'Seedream 4 (paid balance)',
+        'klein' => 'FLUX.2 Klein 4B (free tier, reference images)',
       ],
-      '#default_value' => $config->get('image_model') ?? 'klein',
+      '#description' => $this->t('GPT Image 2.5 is the highest-quality model and follows perspective instructions best, but requires a paid Pollinations balance. Klein is the free tier.'),
+      '#default_value' => $config->get('image_model') ?? 'gptimage',
       '#required' => TRUE,
     ];
     $form['image_key_env'] = [

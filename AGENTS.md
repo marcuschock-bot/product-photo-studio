@@ -170,3 +170,7 @@ Module hardened for distribution:
 ### Furniture-aware generation (2026-12-03)
 
 The vision analysis now identifies furniture type (bed/sofa/cabinet/mattress/chair/table) and names parts (headboard, footboard, armrest, drawer face). Each type gets a dedicated fidelity rule in the prompt: beds preserve length-to-width ratio, mattress thickness, headboard silhouette, leg placement; sofas preserve seat count, arm shape, cushion arrangement; cabinets preserve drawer/door counts; mattresses preserve quilting and labels. Media titles and filenames now carry furniture type + view (e.g. "bed front").
+
+### Upload fix (2026-12-03)
+
+Re-uploading the same filename (WhatsApp images reuse names) failed with 'already exists' because all uploads shared one temporary directory. The upload location is now a unique per-session subdirectory, so the same file can be uploaded any number of times.

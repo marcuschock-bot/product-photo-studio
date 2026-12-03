@@ -34,7 +34,9 @@ final class GenerateForm extends FormBase {
     $form['photos'] = [
       '#type' => 'managed_file',
       '#title' => $this->t('Product photos'),
-      '#upload_location' => 'temporary://product-photo-studio',
+      // Unique per-session upload directory so re-uploading the same
+      // filename (e.g. WhatsApp Image...) is never rejected.
+      '#upload_location' => 'temporary://product-photo-studio/' . bin2hex(random_bytes(8)),
       '#upload_validators' => [
         'FileExtension' => ['extensions' => 'png jpg jpeg webp'],
       ],
@@ -128,6 +130,9 @@ final class GenerateForm extends FormBase {
         $media = $provider->saveToMedia($generated['data'], $description, $details, $file, $view);
         if ($media !== NULL) {
           $results++;
+          if ($generated['visual_review'] === 'manual') {
+            $this->messenger()->addWarning($this->t('Compare the draft for %filename with its original before publishing. Automated visual review was inconclusive or unavailable.', ['%filename' => $file->getFilename()]));
+          }
         }
       }
       catch (\RuntimeException $e) {

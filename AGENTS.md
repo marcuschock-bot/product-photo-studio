@@ -166,3 +166,7 @@ Module hardened for distribution:
 - New `field_studio_generated` boolean on image media (install hook + update_1001 for existing sites).
 - Generated media set the flag at creation; the review queue filters on it, so it shows only Product Photo Studio drafts even on busy sites.
 - Archive rebuilt: `/tmp/product_photo_studio-1.0.0-alpha2.tar.gz`.
+
+### Furniture-aware generation (2026-12-03)
+
+The vision analysis now identifies furniture type (bed/sofa/cabinet/mattress/chair/table) and names parts (headboard, footboard, armrest, drawer face). Each type gets a dedicated fidelity rule in the prompt: beds preserve length-to-width ratio, mattress thickness, headboard silhouette, leg placement; sofas preserve seat count, arm shape, cushion arrangement; cabinets preserve drawer/door counts; mattresses preserve quilting and labels. Media titles and filenames now carry furniture type + view (e.g. "bed front").

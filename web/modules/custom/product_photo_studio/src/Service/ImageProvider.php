@@ -123,8 +123,18 @@ PROMPT,
       : 'Full-product catalog framing with breathing room.';
     $correction = trim((string) ($view['correction'] ?? ''));
     $landmarks = trim((string) ($view['landmarks'] ?? ''));
+    $fidelity = match ($view['furniture_type'] ?? 'other') {
+      'bed' => 'Furniture type: BED. Preserve the real length relative to width, mattress thickness, headboard height and silhouette, rail height, leg count and placement, and the relationship between footboard, rails, and headboard. Preserve visible bedding, pillows, and on-bed items exactly as supplied.',
+      'sofa' => 'Furniture type: SOFA. Preserve the actual seat count, arm shape, cushion arrangement and count, upholstery texture, base geometry, and leg placement.',
+      'cabinet' => 'Furniture type: CABINET. Preserve drawer and door counts, panel alignment, handle positions, and carcass proportions.',
+      'mattress' => 'Furniture type: MATTRESS. Preserve quilting pattern, side panel stitching, piping, corner construction, and the label position and text.',
+      'chair' => 'Furniture type: CHAIR. Preserve back height, seat depth, leg angle and count, and upholstery seams.',
+      'table' => 'Furniture type: TABLE. Preserve top thickness, edge profile, apron geometry, and leg taper and placement.',
+      default => 'Preserve the product\'s component counts, proportions, and construction relationships.',
+    };
 
-    return "VIEW TO PRESERVE\nExpected view: " . $viewText . "\nCamera elevation: " . $elevation
+    return "FURNITURE CATALOG EDIT\n" . $fidelity
+      . "\n\nVIEW TO PRESERVE\nExpected view: " . $viewText . "\nCamera elevation: " . $elevation
       . "\nVisible faces and landmarks: " . ($landmarks !== '' ? $landmarks : 'as visible in the source image')
       . "\nFraming intent: " . $framing
       . "\nOptical correction for this photo: " . ($correction ?: 'Correct only distortion evident in this source.')
@@ -149,7 +159,7 @@ PROMPT,
           'messages' => [
             ['role' => 'system', 'content' => 'You analyze product photos for an image editing pipeline. Reply ONLY with compact JSON, no markdown.'],
             ['role' => 'user', 'content' => [
-              ['type' => 'text', 'text' => 'Analyze this furniture photo. Determine the camera viewpoint relative to the product. Reply exactly as JSON: {"view":"front|rear|side|three-quarter|overhead|detail|unknown","elevation":"low|level|high|unknown","landmarks":"one or two sentences using image-left and image-right for visible features","correction":"one concrete optical correction based on visible product edges, or retain perspective if balanced","framing":"full product or detail crop"}. Landmarks must describe what is visible: which end or face is centered, which long side is visible, and the direction of depth. A centered footboard with the headboard directly behind it is front-facing even when the mattress top is visible. Use unknown when evidence is weak. Do not guess product dimensions.'],
+              ['type' => 'text', 'text' => 'Analyze this FURNITURE photo for an image editing pipeline. First identify the furniture type (bed, sofa, cabinet, mattress, chair, table, other). Then determine the camera viewpoint relative to the product. Reply exactly as JSON: {"furniture_type":"bed|sofa|cabinet|mattress|chair|table|other","view":"front|rear|side|three-quarter|overhead|detail|unknown","elevation":"low|level|high|unknown","landmarks":"one or two sentences using image-left and image-right, naming the furniture parts visible (headboard, footboard, armrest, seat rail, drawer face, door panel)","correction":"one concrete optical correction based on visible product edges, or retain perspective if balanced","framing":"full product or detail crop"}. For a bed: a centered footboard with the headboard directly behind it is front-facing even when the mattress top is visible; name which long rail is visible. For a sofa or chair: name the armrest and seat orientation. For a cabinet: name the door/drawer faces visible. Use unknown when evidence is weak. Do not guess product dimensions.'],
               ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $mime . ';base64,' . $data]],
             ]],
           ],
@@ -167,6 +177,7 @@ PROMPT,
         return NULL;
       }
       return [
+        'furniture_type' => (string) ($parsed['furniture_type'] ?? 'other'),
         'view' => (string) $parsed['view'],
         'elevation' => (string) ($parsed['elevation'] ?? 'unknown'),
         'correction' => is_string($parsed['correction'] ?? NULL) ? $parsed['correction'] : '',
@@ -254,7 +265,11 @@ PROMPT,
     // Bind the output filename to its source FID and input position when
     // available, so concurrent generations cannot overwrite or misassociate.
     $sourceTag = $source !== NULL ? '-src' . $source->id() : '';
-    $viewTag = ($view['view'] ?? '') !== '' ? '-' . preg_replace('/[^a-z0-9]+/i', '-', strtolower((string) $view['view'])) : '';
+    $viewParts = array_filter([
+      (string) ($view['furniture_type'] ?? ''),
+      (string) ($view['view'] ?? ''),
+    ]);
+    $viewTag = $viewParts !== [] ? '-' . preg_replace('/[^a-z0-9]+/i', '-', strtolower(implode('-', $viewParts))) : '';
     $filename = 'studio-' . date('Ymd-His') . $sourceTag . $viewTag . '-' . bin2hex(random_bytes(4)) . '.png';
     $destination = $directory . '/' . $filename;
     file_put_contents($destination, $imageData);
@@ -264,7 +279,11 @@ PROMPT,
     $file->save();
     $mediaStorage = $this->entityTypeManager->getStorage('media');
     /** @var \Drupal\media\MediaInterface $media */
-    $viewSuffix = ($view['view'] ?? '') !== '' ? ' (' . $view['view'] . ')' : '';
+    $viewSuffixParts = array_filter([
+      (string) ($view['furniture_type'] ?? ''),
+      (string) ($view['view'] ?? ''),
+    ]);
+    $viewSuffix = $viewSuffixParts !== [] ? ' (' . implode(' ', $viewSuffixParts) . ')' : '';
     $media = $mediaStorage->create([
       'bundle' => 'image',
       'uid' => \Drupal::currentUser()->id(),

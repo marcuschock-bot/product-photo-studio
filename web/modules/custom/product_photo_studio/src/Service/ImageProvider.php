@@ -76,21 +76,48 @@ PROMPT,
 
   private function editImage(string $path, string $prompt, string $apiKey): array {
     $config = $this->configFactory->get('product_photo_studio.settings');
+    $baseUrl = rtrim((string) $config->get('image_base_url'), '/');
+    $model = (string) $config->get('image_model');
+    $endpoint = $baseUrl . '/images/edits';
+    if (!str_contains($endpoint, '/v1/')) {
+      // Older configs used the legacy Pollinations path; normalize it.
+      $endpoint = preg_replace('#^(https://[^/]+).*$', '$1/v1/images/edits', $endpoint);
+    }
     try {
-      $endpoint = $config->get('image_base_url') . '/images/edits';
-      if (!str_contains($endpoint, '/v1/')) {
-        // Older configs used the legacy Pollinations path; normalize it.
-        $endpoint = preg_replace('#^(https://[^/]+).*$#', '$1/v1/images/edits', $endpoint);
+      $mimeType = mime_content_type($path) ?: 'application/octet-stream';
+      $sourceBytes = (string) file_get_contents($path);
+      $isOpenAi = str_contains($baseUrl, 'api.openai.com');
+      if ($isOpenAi) {
+        // Current OpenAI contract: JSON body with image references.
+        $response = $this->httpClient->request('POST', $endpoint, [
+          'headers' => [
+            'Authorization' => 'Bearer ' . $apiKey,
+            'Content-Type' => 'application/json',
+          ],
+          'json' => [
+            'model' => $model,
+            'prompt' => $prompt,
+            'images' => [
+              ['image_url' => 'data:' . $mimeType . ';base64,' . base64_encode($sourceBytes)],
+            ],
+            'size' => '3840x2160',
+            'quality' => 'high',
+          ],
+          'timeout' => 300,
+        ]);
       }
-      $response = $this->httpClient->request('POST', $endpoint, [
-        'headers' => ['Authorization' => 'Bearer ' . $apiKey],
-        'multipart' => [
-          ['name' => 'model', 'contents' => (string) $config->get('image_model')],
-          ['name' => 'prompt', 'contents' => $prompt],
-          ['name' => 'image', 'contents' => fopen($path, 'r'), 'filename' => basename($path), 'headers' => ['Content-Type' => mime_content_type($path) ?: 'application/octet-stream']],
-        ],
-        'timeout' => 300,
-      ]);
+      else {
+        // Pollinations and other OpenAI-compatible providers: multipart form.
+        $response = $this->httpClient->request('POST', $endpoint, [
+          'headers' => ['Authorization' => 'Bearer ' . $apiKey],
+          'multipart' => [
+            ['name' => 'model', 'contents' => $model],
+            ['name' => 'prompt', 'contents' => $prompt],
+            ['name' => 'image', 'contents' => fopen($path, 'r'), 'filename' => basename($path), 'headers' => ['Content-Type' => $mimeType]],
+          ],
+          'timeout' => 300,
+        ]);
+      }
     }
     catch (GuzzleException $e) {
       throw new \RuntimeException('Image provider error: ' . $e->getMessage());

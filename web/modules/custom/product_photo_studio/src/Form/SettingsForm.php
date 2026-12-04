@@ -23,7 +23,7 @@ final class SettingsForm extends ConfigFormBase {
     $form['image_base_url'] = [
       '#type' => 'url',
       '#title' => $this->t('Image API base URL'),
-      '#description' => $this->t('For Pollinations use https://gen.pollinations.ai/v1. Never store an API key here; the module always reads it from an environment variable named in the key field below.'),
+      '#description' => $this->t('For Pollinations use https://gen.pollinations.ai/v1. For OpenAI use https://api.openai.com/v1. The request format switches automatically based on the URL. Never store an API key here; the module always reads it from an environment variable named in the key field below.'),
       '#default_value' => $config->get('image_base_url') ?? 'https://gen.pollinations.ai/v1',
       '#required' => TRUE,
     ];
@@ -31,13 +31,14 @@ final class SettingsForm extends ConfigFormBase {
       '#type' => 'select',
       '#title' => $this->t('Image model'),
       '#options' => [
-        'gptimage' => 'GPT Image 2.5 (paid balance, highest quality)',
-        'nanobanana' => 'Nano Banana (paid balance, high quality)',
-        'seedream' => 'Seedream 4 (paid balance)',
-        'klein' => 'FLUX.2 Klein 4B (free tier, reference images)',
+        'gpt-image-2.5-sunburst' => 'GPT Image 2.5 Sunburst (OpenAI, highest edit precision)',
+        'gpt-image-2.5-flare' => 'GPT Image 2.5 Flare (OpenAI, fast generation)',
+        'nanobanana' => 'Nano Banana (Pollinations, paid balance)',
+        'seedream' => 'Seedream 4 (Pollinations, paid balance)',
+        'klein' => 'FLUX.2 Klein 4B (Pollinations, free tier)',
       ],
-      '#description' => $this->t('GPT Image 2.5 is the highest-quality model and follows perspective instructions best, but requires a paid Pollinations balance. Klein is the free tier.'),
-      '#default_value' => $config->get('image_model') ?? 'gptimage',
+      '#description' => $this->t('OpenAI models (gpt-image-2.5-*) use api.openai.com and the JSON contract. Pollinations models use gen.pollinations.ai and multipart form. Select the provider by matching the base URL below to the model family.'),
+      '#default_value' => $config->get('image_model') ?? 'gpt-image-2.5-sunburst',
       '#required' => TRUE,
     ];
     $form['image_key_env'] = [

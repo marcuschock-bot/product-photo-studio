@@ -180,3 +180,10 @@ Re-uploading the same filename (WhatsApp images reuse names) failed with 'alread
 - Uncommitted local work integrated: automated visual review (before/after comparison via the description provider with retry-on-defect), 4K PNG post-processing via GD, per-MIME upload headers.
 - "Automated visual review was inconclusive" warning is expected behavior when the comparison model cannot give a confident pass/fail — it routes the draft to human review rather than guessing. It appears when ILMU's vision model returns an ambiguous verdict or the API call fails.
 - Default image model switched to GPT Image 2.5 (gptimage) — requires a paid Pollinations balance. Klein remains available as the free option. Change models at /admin/config/media/product-photo-studio.
+
+### OpenAI provider adapter (2026-12-04)
+
+- `editImage()` now detects the provider from the base URL: `api.openai.com` uses the current JSON contract (`images: [{image_url}]` data-URI, size 3840x2160, quality high); Pollinations and other OpenAI-compatible providers keep the multipart form contract.
+- Model dropdown now offers `gpt-image-2.5-sunburst` (edit precision), `gpt-image-2.5-flare` (fast), plus the Pollinations models. Default is sunburst.
+- To use OpenAI: base URL `https://api.openai.com/v1`, model `gpt-image-2.5-sunburst`, key env `OPENAI_API_KEY`. Requires a paid OpenAI account.
+- Pollinations remains fully functional as fallback: base URL `https://gen.pollinations.ai/v1`, model `klein` for free tier.

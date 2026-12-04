@@ -187,3 +187,7 @@ Re-uploading the same filename (WhatsApp images reuse names) failed with 'alread
 - Model dropdown now offers `gpt-image-2.5-sunburst` (edit precision), `gpt-image-2.5-flare` (fast), plus the Pollinations models. Default is sunburst.
 - To use OpenAI: base URL `https://api.openai.com/v1`, model `gpt-image-2.5-sunburst`, key env `OPENAI_API_KEY`. Requires a paid OpenAI account.
 - Pollinations remains fully functional as fallback: base URL `https://gen.pollinations.ai/v1`, model `klein` for free tier.
+
+### 200mm lens simulation (2026-12-04)
+
+The base prompt now explicitly replicates a 200mm telephoto on full-frame from 6-10m away: strong perspective compression, near-equal scale for equal-length edges, minimal converging verticals, and only subtle depth cues — the flat, honest catalog-elevation look of long-lens furniture photography.

@@ -1,4 +1,4 @@
-FROM php:8.3-apache
+FROM php:8.4-apache
 
 # Runtime tools and PHP extensions the installation needs.
 RUN set -eux; \
@@ -25,7 +25,7 @@ WORKDIR /app
 COPY composer.json composer.lock patches.json patches.lock.json ./
 COPY patches/ patches/
 # drush/drush is in require (not require-dev) so the production image has it.
-RUN composer install --no-interaction --no-progress --optimize-autoloader
+RUN COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --no-progress --optimize-autoloader
 
 # Copy the application (scaffold files are Composer-supplied during install).
 COPY . .

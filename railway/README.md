@@ -87,7 +87,7 @@ $DRUSH php-eval "
 
 # 5. Create example prompt categories via the module's normal config entities.
 $DRUSH php-eval "
-  foreach ([['sofas', 'Sofas', 'Upholstered seating with a backrest and arms.', 'Use a warm gray studio background. Preserve the sofa upholstery color, seams, legs, and camera angle.'], ['footwear', 'Footwear', 'Shoes, boots, or sandals worn on the feet.', 'Use a pure white studio background. Preserve the footwear material, stitching, sole shape, and brand details.']] as \$p) {
+  foreach ([['sofas', 'Sofas', 'Upholstered seating with a backrest and arms.', 'Use a warm gray studio background. Preserve the sofa upholstery color, seams, legs, and camera angle.'], ['mattresses', 'Mattresses', 'Mattresses with a quilted or upholstered sleeping surface, shown alone or on a bed base.', 'Use a clean studio background. Preserve the mattress thickness, quilting, piping, fabric, colors, and camera angle.']] as \$p) {
     \Drupal\product_photo_studio\Entity\PromptProfile::create([
       'id' => \$p[0], 'label' => \$p[1],
       'recognitionDescription' => \$p[2], 'prompt' => \$p[3], 'enabled' => TRUE,

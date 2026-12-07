@@ -23,3 +23,10 @@ product_photo_studio.my_api_settings:
   route_name: product_photo_studio.my_api_settings
   parent: product_photo_studio.overview
   weight: 5
+
+product_photo_studio.add_product:
+  title: 'Add Studio Product'
+  route_name: entity.commerce_product.add_form
+  route_parameters:
+    commerce_product_type: studio_single
+  menu_name: main

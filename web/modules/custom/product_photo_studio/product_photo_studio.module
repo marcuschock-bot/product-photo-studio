@@ -103,3 +103,12 @@ function product_photo_studio_field_widget_complete_form_alter(array &$widget_co
     $widget_complete_form['#description'] = t('Choose previously saved images from the Media Library. To create a new studio image, upload photos in Product Studio Photo above.');
   }
 }
+
+/**
+ * Implements hook_menu_links_discovered_alter().
+ */
+function product_photo_studio_menu_links_discovered_alter(array &$links): void {
+  if (!\Drupal::moduleHandler()->moduleExists('commerce_product')) {
+    unset($links['product_photo_studio.add_product']);
+  }
+}

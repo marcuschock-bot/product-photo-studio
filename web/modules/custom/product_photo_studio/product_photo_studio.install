@@ -14,6 +14,7 @@ use Drupal\field\Entity\FieldStorageConfig;
  * Implements hook_install().
  */
 function product_photo_studio_install(): void {
+  _product_photo_studio_ensure_image_media_type();
   _product_photo_studio_ensure_flag();
   _product_photo_studio_ensure_commerce_product_image_field();
 }
@@ -157,6 +158,46 @@ function _product_photo_studio_ensure_studio_single_product_type(): void {
       'weight' => 2,
     ])
     ->save();
+}
+
+/**
+ * Ensures the image media type and its source field exist.
+ *
+ * Standard Drupal installs create this bundle, but minimal Commerce sites may
+ * not, and both the review queue and media saving depend on it.
+ */
+function _product_photo_studio_ensure_image_media_type(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('media')) {
+    return;
+  }
+  $storage = \Drupal::entityTypeManager()->getStorage('media_type');
+  if ($storage->load('image') !== NULL) {
+    return;
+  }
+
+  $mediaType = $storage->create([
+    'id' => 'image',
+    'label' => 'Image',
+    'source' => 'image',
+  ]);
+
+  // Create the source field and configure the source plugin BEFORE saving the
+  // media type, so the saved configuration references field_media_image
+  // immediately and no intermediate type exists without a source field.
+  $source = $mediaType->getSource();
+  $sourceField = $source->createSourceField($mediaType);
+  $sourceConfiguration = $source->getConfiguration();
+  $sourceConfiguration['source_field'] = $sourceField->getName();
+  $source->setConfiguration($sourceConfiguration);
+  $mediaType->save();
+
+  $sourceField->getFieldStorageDefinition()->save();
+  $sourceField->save();
+
+  $formDisplay = \Drupal::service('entity_display.repository')
+    ->getFormDisplay('media', 'image', 'default');
+  $source->prepareFormDisplay($mediaType, $formDisplay);
+  $formDisplay->save();
 }
 
 /**

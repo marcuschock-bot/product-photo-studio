@@ -20,7 +20,7 @@ final class ImageProvider {
 
   private const PROMPTS = [
     'white' => <<<'PROMPT'
-Reconstruct the furniture from the source's visible construction and supplied dimensions. Correct its distorted projection before styling. Render from the same side and intentional elevation, from far enough away for a 200mm full-frame catalog look. Leave room around the whole silhouette unless the source is a deliberate detail. Keep depth readable along the side while reducing enlargement of the nearest corner. For a rectangular bed whose head and foot have equal physical widths, the projected foot width should be at most about 1.2 times the projected head width. Apply this only to corresponding widths across the same product. Keep the actual length, component thickness, headboard height and designed tapers. Render at 4K. Level accidental camera roll.
+Reconstruct the furniture from the source's visible construction and supplied dimensions. Correct its distorted projection before styling. Render from the same side and intentional elevation, from far enough away for a 200mm full-frame catalog look. Leave room around the whole silhouette unless the source is a deliberate detail. Keep depth readable along the side while reducing enlargement of the nearest corner. For a rectangular bed whose head and foot have equal physical widths, the projected foot width should be at most about 1.2 times the projected head width. Apply this only to corresponding widths across the same product. Keep the actual length, component thickness, headboard height and designed tapers. Render at 1024 by 1024 pixels. Level accidental camera roll.
 
 Preserve material grain, stitching, hardware, colors, bedding and on-product items. Use neutral soft studio light, a classic seamless pure white (#FFFFFF) background and a subtle contact shadow directly beneath the product. Remove the room, tiles and clutter. Give a full-product view breathing room and preserve an intentional detail crop. Compare the result with the source for the same visible side, elevation and silhouette.
 PROMPT,
@@ -146,7 +146,7 @@ PROMPT;
             'images' => [
               ['image_url' => 'data:' . $mimeType . ';base64,' . base64_encode($sourceBytes)],
             ],
-            'size' => '3840x2160',
+            'size' => '1024x1024',
             'quality' => 'high',
           ],
           'timeout' => 300,
@@ -533,7 +533,7 @@ REVIEW;
   }
 
   /**
-   * Delivers an opaque 4K PNG; beds use a square canvas and 10% margin.
+   * Saves an opaque 1024-pixel square PNG with additional margin for beds.
    */
   private function prepareCatalogPng(string $data, string $destination, bool $square = FALSE): void {
     $source = @imagecreatefromstring($data);
@@ -542,25 +542,14 @@ REVIEW;
     }
     $width = imagesx($source);
     $height = imagesy($source);
-    if ($square) {
-      $canvasSize = 3840;
-      $contentSize = (int) floor($canvasSize * 0.90);
-      $scale = min($contentSize / $width, $contentSize / $height, 1);
-      $scaledWidth = max(1, (int) round($width * $scale));
-      $scaledHeight = max(1, (int) round($height * $scale));
-      $canvas = imagecreatetruecolor($canvasSize, $canvasSize);
-      $canvasWidth = $canvasHeight = $canvasSize;
-    }
-    else {
-      $scale = max(1, 3840 / max($width, $height));
-      $scaledWidth = (int) round($width * $scale);
-      $scaledHeight = (int) round($height * $scale);
-      $canvasWidth = max(2160, $scaledWidth);
-      $canvasHeight = max(2160, $scaledHeight);
-      $canvas = imagecreatetruecolor($canvasWidth, $canvasHeight);
-    }
+    $canvasWidth = $canvasHeight = 1024;
+    $contentSize = $square ? 921 : 1024;
+    $scale = min($contentSize / $width, $contentSize / $height);
+    $scaledWidth = max(1, (int) round($width * $scale));
+    $scaledHeight = max(1, (int) round($height * $scale));
+    $canvas = imagecreatetruecolor($canvasWidth, $canvasHeight);
     if ($canvas === FALSE) {
-      throw new \RuntimeException('Could not allocate the 4K product canvas.');
+      throw new \RuntimeException('Could not allocate the product canvas.');
     }
     // A rectangle paints the blank canvas without a canvas-sized flood-fill buffer.
     imagefilledrectangle($canvas, 0, 0, $canvasWidth - 1, $canvasHeight - 1, imagecolorallocate($canvas, 255, 255, 255));
@@ -570,58 +559,8 @@ REVIEW;
       throw new \RuntimeException('Could not resize the generated product photo.');
     }
     unset($source);
-    // GD's PNG encoder can allocate a second full raster. Stream opaque RGB
-    // scanlines through zlib so encoding needs only a small strip at a time.
-    $stream = fopen($destination, 'wb');
-    if ($stream === FALSE) {
-      throw new \RuntimeException('Could not open the studio photo for writing.');
-    }
-    try {
-      if (fwrite($stream, "\x89PNG\r\n\x1a\n") !== 8) {
-        throw new \RuntimeException('Could not write the studio PNG signature.');
-      }
-      $this->writePngChunk($stream, 'IHDR', pack('NNCCCCC', $canvasWidth, $canvasHeight, 8, 2, 0, 0, 0));
-      $encoder = deflate_init(ZLIB_ENCODING_DEFLATE, ['level' => 4]);
-      if ($encoder === FALSE) {
-        throw new \RuntimeException('Could not initialize the studio PNG encoder.');
-      }
-      $strip = '';
-      for ($y = 0; $y < $canvasHeight; $y++) {
-        $strip .= "\0";
-        for ($x = 0; $x < $canvasWidth; $x++) {
-          $rgb = imagecolorat($canvas, $x, $y);
-          $strip .= pack('CCC', $rgb >> 16, $rgb >> 8, $rgb);
-        }
-        $last = $y + 1 === $canvasHeight;
-        if ($last || ($y + 1) % 32 === 0) {
-          $compressed = deflate_add($encoder, $strip, $last ? ZLIB_FINISH : ZLIB_NO_FLUSH);
-          if ($compressed === FALSE) {
-            throw new \RuntimeException('Could not encode the studio PNG.');
-          }
-          if ($compressed !== '') {
-            $this->writePngChunk($stream, 'IDAT', $compressed);
-          }
-          $strip = '';
-        }
-      }
-      $this->writePngChunk($stream, 'IEND', '');
-      if (!fflush($stream)) {
-        throw new \RuntimeException('Could not flush the studio PNG.');
-      }
-    }
-    catch (\Throwable $error) {
-      fclose($stream);
-      unlink($destination);
-      throw $error;
-    }
-    fclose($stream);
-  }
-
-  private function writePngChunk($stream, string $type, string $data): void {
-    $payload = $type . $data;
-    $chunk = pack('N', strlen($data)) . $payload . hash('crc32b', $payload, TRUE);
-    if (fwrite($stream, $chunk) !== strlen($chunk)) {
-      throw new \RuntimeException('Could not write the complete studio PNG.');
+    if (!imagepng($canvas, $destination, 4)) {
+      throw new \RuntimeException('Could not save the studio PNG.');
     }
   }
 

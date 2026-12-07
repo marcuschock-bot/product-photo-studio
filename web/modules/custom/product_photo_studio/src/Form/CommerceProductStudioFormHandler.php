@@ -273,8 +273,7 @@ final class CommerceProductStudioFormHandler {
             '#attributes' => ['class' => ['product-photo-studio-image-label']],
           ],
           'image' => [
-            '#theme' => 'image_style',
-            '#style_name' => 'medium',
+            '#theme' => 'image',
             '#uri' => $media->get('field_media_image')->entity?->getFileUri(),
             '#alt' => $this->t('Studio result'),
             '#attributes' => ['class' => ['product-photo-studio-img']],

@@ -8,11 +8,12 @@ RUN set -eux; \
         unzip \
         libfreetype6-dev \
         libjpeg62-turbo-dev \
+        libwebp-dev \
         libpng-dev \
         libzip-dev \
         default-mysql-client \
     ; \
-    docker-php-ext-configure gd --with-freetype --with-jpeg; \
+    docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp; \
     docker-php-ext-install -j"$(nproc)" bcmath gd pdo_mysql zip opcache; \
     rm -rf /var/lib/apt/lists/*
 

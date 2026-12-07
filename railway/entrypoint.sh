@@ -41,4 +41,9 @@ if [ -f /etc/apache2/ports.conf ]; then
 fi
 sed -i "s/<VirtualHost \*:80>/<VirtualHost *:${PORT}>/" /etc/apache2/sites-available/000-default.conf
 
+# The Apache PHP module requires prefork, including on restored image layers.
+a2dismod -q mpm_event mpm_worker
+a2enmod -q mpm_prefork
+apache2ctl configtest
+
 exec apache2-foreground

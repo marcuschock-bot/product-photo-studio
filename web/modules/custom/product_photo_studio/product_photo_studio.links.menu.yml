@@ -30,3 +30,9 @@ product_photo_studio.add_product:
   route_parameters:
     commerce_product_type: studio_single
   menu_name: main
+
+product_photo_studio.merchant_prompts:
+  title: 'Prompt Settings'
+  route_name: entity.product_studio_prompt_profile.collection
+  menu_name: main
+  weight: 2

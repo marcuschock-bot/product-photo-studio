@@ -17,6 +17,8 @@ final class PromptDefaultForm extends FormBase {
   }
 
   public function buildForm(array $form, FormStateInterface $form_state): array {
+    $form['#attributes']['class'][] = 'studio-prompt-editor';
+    $form['#attached']['library'][] = 'product_photo_studio/studio';
     $storage = \Drupal::entityTypeManager()->getStorage('product_studio_prompt_profile');
     $profiles = $storage->loadMultiple();
 
@@ -38,7 +40,7 @@ final class PromptDefaultForm extends FormBase {
       '#title' => $this->t('Default category'),
       '#options' => $options,
       '#default_value' => $current,
-      '#description' => $this->t('Used in the future when no category can be confidently recognized. A disabled or deleted default returns to “No default”.'),
+      '#description' => $this->t('Used when a photo has no clear category match. Only enabled categories can be selected.'),
     ];
 
     $form['actions']['#type'] = 'actions';

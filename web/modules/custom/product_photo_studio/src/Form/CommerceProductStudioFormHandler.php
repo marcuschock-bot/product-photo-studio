@@ -80,6 +80,17 @@ final class CommerceProductStudioFormHandler {
       '#attributes' => ['class' => ['product-photo-studio-instruction']],
     ];
 
+    $promptSettings = \Drupal\Core\Url::fromRoute('entity.product_studio_prompt_profile.collection');
+    if ($promptSettings->access($this->currentUser)) {
+      $form['product_photo_studio']['prompt_settings'] = [
+        '#type' => 'link',
+        '#title' => $this->t('Prompt Settings'),
+        '#url' => $promptSettings,
+        '#attributes' => ['target' => '_blank', 'rel' => 'noopener'],
+        '#weight' => -25,
+      ];
+    }
+
     $form['product_photo_studio']['photos'] = [
       '#type' => 'managed_file',
       '#title' => $this->t('Reference photos'),

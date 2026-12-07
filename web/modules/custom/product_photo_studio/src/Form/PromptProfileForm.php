@@ -18,6 +18,7 @@ final class PromptProfileForm extends EntityForm {
   public function form(array $form, FormStateInterface $form_state): array {
     $form = parent::form($form, $form_state);
     $form['#attached']['library'][] = 'product_photo_studio/studio';
+    $form['#attributes']['class'][] = 'studio-prompt-editor';
     /** @var \Drupal\product_photo_studio\Entity\PromptProfile $profile */
     $profile = $this->entity;
 
@@ -43,7 +44,7 @@ final class PromptProfileForm extends EntityForm {
       '#required' => TRUE,
       '#rows' => 12,
       '#default_value' => $profile->getPrompt(),
-      '#description' => $this->t('Detailed studio instructions. Line breaks are preserved.'),
+      '#description' => $this->t('Describe the background, lighting, and product details the studio photo should preserve.'),
     ];
 
     $form['enabled'] = [

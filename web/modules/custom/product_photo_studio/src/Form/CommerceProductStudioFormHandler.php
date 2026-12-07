@@ -63,10 +63,20 @@ final class CommerceProductStudioFormHandler {
       return;
     }
 
+    $isStudioAdd = $entity->isNew() && $entity->bundle() === 'studio_single';
+    if ($isStudioAdd) {
+      // Keep Commerce's original widget structure and submit value paths.
+      foreach (['title' => -40, 'variations' => -10, 'field_studio_images' => 80] as $key => $weight) {
+        if (isset($form[$key])) {
+          $form[$key]['#weight'] = $weight;
+        }
+      }
+    }
+
     $form['product_photo_studio'] = [
       '#type' => 'details',
       '#title' => $this->t('Product Studio Photo'),
-      '#weight' => ($form['field_studio_images']['#weight'] ?? 15) - 1,
+      '#weight' => $isStudioAdd ? -30 : ($form['field_studio_images']['#weight'] ?? 15) - 1,
       '#open' => TRUE,
       '#tree' => TRUE,
       '#attributes' => ['class' => ['product-photo-studio-commerce']],
@@ -187,7 +197,7 @@ final class CommerceProductStudioFormHandler {
 
     if ($hasDescription) {
       $form['field_studio_description']['#attributes']['id'] = 'studio-listing-description';
-      $form['field_studio_description']['#weight'] = $form['product_photo_studio']['#weight'] + 0.5;
+      $form['field_studio_description']['#weight'] = $isStudioAdd ? -20 : $form['product_photo_studio']['#weight'] + 0.5;
       if ($form_state->get('product_photo_studio_results')) {
         $form['product_photo_studio']['edit_description'] = [
           '#type' => 'link',

@@ -535,7 +535,7 @@ REVIEW;
   /**
    * Delivers an opaque 4K PNG; beds use a square canvas and 10% margin.
    */
-  private function prepareCatalogPng(string $data, bool $square = FALSE): string {
+  private function prepareCatalogPng(string $data, string $destination, bool $square = FALSE): void {
     $source = @imagecreatefromstring($data);
     if ($source === FALSE) {
       throw new \RuntimeException('Could not decode the generated product photo.');
@@ -562,22 +562,66 @@ REVIEW;
     if ($canvas === FALSE) {
       throw new \RuntimeException('Could not allocate the 4K product canvas.');
     }
-    imagefill($canvas, 0, 0, imagecolorallocate($canvas, 255, 255, 255));
+    // A rectangle paints the blank canvas without a canvas-sized flood-fill buffer.
+    imagefilledrectangle($canvas, 0, 0, $canvasWidth - 1, $canvasHeight - 1, imagecolorallocate($canvas, 255, 255, 255));
     $left = intdiv($canvasWidth - $scaledWidth, 2);
     $top = intdiv($canvasHeight - $scaledHeight, 2);
     if (!imagecopyresampled($canvas, $source, $left, $top, 0, 0, $scaledWidth, $scaledHeight, $width, $height)) {
       throw new \RuntimeException('Could not resize the generated product photo.');
     }
     unset($source);
-    ob_start();
-    try {
-      if (!imagepng($canvas, NULL, 4)) {
-        throw new \RuntimeException('Could not encode the studio PNG.');
-      }
-      return (string) ob_get_contents();
+    // GD's PNG encoder can allocate a second full raster. Stream opaque RGB
+    // scanlines through zlib so encoding needs only a small strip at a time.
+    $stream = fopen($destination, 'wb');
+    if ($stream === FALSE) {
+      throw new \RuntimeException('Could not open the studio photo for writing.');
     }
-    finally {
-      ob_end_clean();
+    try {
+      if (fwrite($stream, "\x89PNG\r\n\x1a\n") !== 8) {
+        throw new \RuntimeException('Could not write the studio PNG signature.');
+      }
+      $this->writePngChunk($stream, 'IHDR', pack('NNCCCCC', $canvasWidth, $canvasHeight, 8, 2, 0, 0, 0));
+      $encoder = deflate_init(ZLIB_ENCODING_DEFLATE, ['level' => 4]);
+      if ($encoder === FALSE) {
+        throw new \RuntimeException('Could not initialize the studio PNG encoder.');
+      }
+      $strip = '';
+      for ($y = 0; $y < $canvasHeight; $y++) {
+        $strip .= "\0";
+        for ($x = 0; $x < $canvasWidth; $x++) {
+          $rgb = imagecolorat($canvas, $x, $y);
+          $strip .= pack('CCC', $rgb >> 16, $rgb >> 8, $rgb);
+        }
+        $last = $y + 1 === $canvasHeight;
+        if ($last || ($y + 1) % 32 === 0) {
+          $compressed = deflate_add($encoder, $strip, $last ? ZLIB_FINISH : ZLIB_NO_FLUSH);
+          if ($compressed === FALSE) {
+            throw new \RuntimeException('Could not encode the studio PNG.');
+          }
+          if ($compressed !== '') {
+            $this->writePngChunk($stream, 'IDAT', $compressed);
+          }
+          $strip = '';
+        }
+      }
+      $this->writePngChunk($stream, 'IEND', '');
+      if (!fflush($stream)) {
+        throw new \RuntimeException('Could not flush the studio PNG.');
+      }
+    }
+    catch (\Throwable $error) {
+      fclose($stream);
+      unlink($destination);
+      throw $error;
+    }
+    fclose($stream);
+  }
+
+  private function writePngChunk($stream, string $type, string $data): void {
+    $payload = $type . $data;
+    $chunk = pack('N', strlen($data)) . $payload . hash('crc32b', $payload, TRUE);
+    if (fwrite($stream, $chunk) !== strlen($chunk)) {
+      throw new \RuntimeException('Could not write the complete studio PNG.');
     }
   }
 
@@ -597,10 +641,7 @@ REVIEW;
     $viewTag = $viewParts !== [] ? '-' . preg_replace('/[^a-z0-9]+/i', '-', strtolower(implode('-', $viewParts))) : '';
     $filename = 'studio-' . date('Ymd-His') . $sourceTag . $viewTag . '-' . bin2hex(random_bytes(4)) . '.png';
     $destination = $directory . '/' . $filename;
-    $imageData = $this->prepareCatalogPng($imageData, ($view['furniture_type'] ?? '') === 'bed');
-    if (file_put_contents($destination, $imageData) !== strlen($imageData)) {
-      throw new \RuntimeException('Could not save the complete 4K studio photo.');
-    }
+    $this->prepareCatalogPng($imageData, $destination, ($view['furniture_type'] ?? '') === 'bed');
     $fileStorage = $this->entityTypeManager->getStorage('file');
     /** @var \Drupal\file\FileInterface $file */
     $file = $fileStorage->create(['uri' => $destination, 'status' => 1, 'uid' => \Drupal::currentUser()->id()]);

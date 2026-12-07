@@ -13,7 +13,7 @@ RUN set -eux; \
         default-mysql-client \
     ; \
     docker-php-ext-configure gd --with-freetype --with-jpeg; \
-    docker-php-ext-install -j"$(nproc)" gd pdo_mysql zip opcache; \
+    docker-php-ext-install -j"$(nproc)" bcmath gd pdo_mysql zip opcache; \
     rm -rf /var/lib/apt/lists/*
 
 # Composer from the official image.

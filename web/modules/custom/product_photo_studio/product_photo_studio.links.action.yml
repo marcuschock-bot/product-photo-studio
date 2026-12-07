@@ -1,5 +1,0 @@
-entity.product_studio_prompt_profile.add:
-  route_name: entity.product_studio_prompt_profile.add_form
-  title: 'Add category'
-  appears_on:
-    - entity.product_studio_prompt_profile.collection

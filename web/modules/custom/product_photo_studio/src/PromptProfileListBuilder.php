@@ -33,6 +33,12 @@ final class PromptProfileListBuilder extends ConfigEntityListBuilder {
         'link' => ['#type' => 'link', '#title' => $this->t('Change default'), '#url' => Url::fromRoute('product_photo_studio.prompt_default')],
       ],
     ];
+    $build['add'] = [
+      '#type' => 'link',
+      '#title' => $this->t('Add category'),
+      '#url' => Url::fromRoute('entity.product_studio_prompt_profile.add_form'),
+      '#attributes' => ['class' => ['studio-prompt-add']],
+    ];
     $build['cards'] = ['#type' => 'container', '#attributes' => ['class' => ['studio-prompt-grid']]];
     $profiles = $this->load();
     foreach ($profiles as $profile) {

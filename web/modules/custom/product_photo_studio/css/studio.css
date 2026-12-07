@@ -249,3 +249,13 @@ img.product-photo-studio-uploaded-preview {
 .studio-prompt-editor { max-width: 48rem; border-top: 4px solid #277868; }
 .studio-prompt-editor input[type=text], .studio-prompt-editor textarea { width: 100%; box-sizing: border-box; }
 .studio-prompt-editor textarea { line-height: 1.6; }
+.studio-prompt-settings a.studio-prompt-add {
+  display: inline-block;
+  background: #185d52;
+  color: white;
+  padding: .65rem 1.15rem;
+  border-radius: .5rem;
+  margin-bottom: 1rem;
+  text-decoration: none;
+}
+.studio-prompt-settings a.studio-prompt-add:hover { background: #10483f; }

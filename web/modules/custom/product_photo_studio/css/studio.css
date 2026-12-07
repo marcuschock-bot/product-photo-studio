@@ -267,3 +267,27 @@ img.product-photo-studio-uploaded-preview {
   margin-block: .5rem 1.25rem;
   font-size: .875rem;
 }
+
+.product-photo-studio-commerce {
+  --pps-accent: #19594e;
+  border-block-start: 3px solid var(--pps-accent);
+  padding: clamp(.85rem, 2vw, 1.6rem);
+}
+.product-photo-studio-commerce .product-photo-studio-generate {
+  background: var(--pps-accent);
+  color: white;
+  border-color: var(--pps-accent);
+}
+.product-photo-studio-comparison:has(input:checked) {
+  border-color: #438575;
+  box-shadow: inset 3px 0 #438575;
+}
+.studio-selection-count {
+  font-weight: 600;
+  margin-block: 1rem .5rem;
+}
+.product-photo-studio-commerce .product-photo-studio-img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}

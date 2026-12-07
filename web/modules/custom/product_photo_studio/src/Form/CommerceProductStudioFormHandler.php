@@ -73,9 +73,10 @@ final class CommerceProductStudioFormHandler {
       '#attached' => ['library' => ['product_photo_studio/studio']],
     ];
 
+    $hasDescription = isset($form['field_studio_description']) && ($form['field_studio_description']['#access'] ?? TRUE);
     $form['product_photo_studio']['instruction'] = [
       '#type' => 'item',
-      '#markup' => $this->t('Upload photos of one product to create studio versions.'),
+      '#markup' => $hasDescription ? $this->t('Upload photos of one product. Generate creates studio photos and drafts a description you can edit below.') : $this->t('Upload photos of one product. Generate studio photos, then choose which images to use on the listing.'),
       '#weight' => -30,
       '#attributes' => ['class' => ['product-photo-studio-instruction']],
     ];
@@ -184,10 +185,21 @@ final class CommerceProductStudioFormHandler {
 
     $this->buildResultTable($form['product_photo_studio'], $form_state->get('product_photo_studio_results') ?? []);
 
-    if (isset($form['field_studio_description']) && ($form['field_studio_description']['#access'] ?? TRUE)) {
+    if ($hasDescription) {
+      $form['field_studio_description']['#attributes']['id'] = 'studio-listing-description';
+      $form['field_studio_description']['#weight'] = $form['product_photo_studio']['#weight'] + 0.5;
+      if ($form_state->get('product_photo_studio_results')) {
+        $form['product_photo_studio']['edit_description'] = [
+          '#type' => 'link',
+          '#title' => $this->t('Edit product description'),
+          '#url' => \Drupal\Core\Url::fromRoute('<none>', [], ['fragment' => 'studio-listing-description']),
+        ];
+      }
+    }
+    if ($hasDescription && $form_state->get('studio_description_failed')) {
       $form['product_photo_studio']['describe'] = [
         '#type' => 'submit',
-        '#value' => $this->t('Write AI description'),
+        '#value' => $this->t('Retry description'),
         '#name' => 'studio_write_description',
         '#limit_validation_errors' => [['product_photo_studio', 'photos']],
         '#submit' => [[static::class, 'submitDescription']],
@@ -197,6 +209,7 @@ final class CommerceProductStudioFormHandler {
     $form['product_photo_studio']['generate'] = [
       '#type' => 'submit',
       '#value' => $this->t('Generate studio photos'),
+      '#weight' => -1,
       '#limit_validation_errors' => [['product_photo_studio', 'photos']],
       '#submit' => [[static::class, 'submitGenerate']],
       // Deliberately no #button_type: Commerce's shouldExecuteElementSubmit()
@@ -213,7 +226,7 @@ final class CommerceProductStudioFormHandler {
     $form_state->setRebuild(TRUE);
     $input = $form_state->getUserInput();
     if (trim((string) ($input['field_studio_description'][0]['value'] ?? '')) !== '') {
-      \Drupal::messenger()->addWarning(t('Clear the current product description before requesting another draft.'));
+      $form_state->set('studio_description_failed', FALSE);
       return;
     }
     $ids = self::uploadedFids($form_state);
@@ -223,7 +236,10 @@ final class CommerceProductStudioFormHandler {
       return;
     }
     $handler = \Drupal::service('product_photo_studio.commerce_product_form_handler');
-    $draft = $handler->provider->describe($file);
+    $draft = \Drupal::state()->get('product_photo_studio.test_mode') === TRUE
+      ? 'A sample product description.'
+      : $handler->provider->describe($file);
+    $form_state->set('studio_description_failed', trim($draft) === '');
     if (trim($draft) === '') {
       \Drupal::messenger()->addError(t('Could not draft a description. Check the recognition API settings or enter a description below.'));
       return;
@@ -391,7 +407,12 @@ final class CommerceProductStudioFormHandler {
     }
 
     $handler = \Drupal::service('product_photo_studio.commerce_product_form_handler');
+    $before = count($form_state->get('product_photo_studio_results') ?? []);
     $handler->generateAndStore($form_state);
+    if (count($form_state->get('product_photo_studio_results') ?? []) > $before
+      && isset($form['field_studio_description']) && ($form['field_studio_description']['#access'] ?? TRUE)) {
+      self::submitDescription($form, $form_state);
+    }
   }
 
   /**

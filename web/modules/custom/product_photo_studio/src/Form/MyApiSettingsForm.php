@@ -42,6 +42,17 @@ final class MyApiSettingsForm extends FormBase {
     ];
 
     if ($mode === 'site') {
+      $form['guidance'] = [
+        '#markup' => $this->t('The site owner supplies these keys. To let each merchant enter their own, an administrator can switch the credential mode to Personal.'),
+      ];
+      $settings = \Drupal\Core\Url::fromRoute('product_photo_studio.settings');
+      if ($settings->access($this->currentUser)) {
+        $form['configure_mode'] = [
+          '#type' => 'link',
+          '#title' => $this->t('Configure credential mode'),
+          '#url' => $settings,
+        ];
+      }
       foreach (['description' => $this->t('Recognition and description writing'), 'image' => $this->t('Studio image generation')] as $purpose => $label) {
         $form[$purpose] = [
           '#type' => 'item',

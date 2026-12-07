@@ -22,6 +22,20 @@
           return;
         }
 
+        const results = form.querySelector('.product-photo-studio-results');
+        if (results) {
+          const count = document.createElement('p');
+          count.className = 'studio-selection-count';
+          count.setAttribute('role', 'status');
+          results.prepend(count);
+          const updateCount = () => {
+            const selected = results.querySelectorAll('input[type="checkbox"]:checked').length;
+            count.textContent = Drupal.formatPlural(selected, '1 photo selected for the listing', '@count photos selected for the listing');
+          };
+          results.addEventListener('change', updateCount);
+          updateCount();
+        }
+
         // Form-level duplicate guard: one generation at a time.
         let generating = false;
 

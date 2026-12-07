@@ -198,6 +198,8 @@ final class CommerceProductStudioWorkflowTest extends BrowserTestBase {
 
     // 2. Generate: rebuild must preserve unsaved values.
     $page->pressButton('Generate studio photos');
+    $this->assertSession()->fieldValueEquals('field_studio_description[0][value]', 'A sample product description.');
+    $page->fillField('field_studio_description[0][value]', 'Edited listing description.');
     $this->assertSession()->pageTextContains('Original');
     $this->assertSession()->pageTextContains('Studio result');
     $this->assertSession()->pageTextContains('Use on listing');
@@ -242,6 +244,7 @@ final class CommerceProductStudioWorkflowTest extends BrowserTestBase {
     /** @var \Drupal\commerce_product\Entity\ProductInterface $product */
     $product = $productStorage->load(reset($productIds));
 
+    $this->assertSame('Edited listing description.', $product->get('field_studio_description')->value);
     $this->assertSame('Studio Test Product', $product->getTitle());
     $this->assertFalse((bool) $product->isPublished());
 

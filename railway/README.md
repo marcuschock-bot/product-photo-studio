@@ -4,6 +4,16 @@ This directory deploys the Product Studio Photo demo on Railway. It is kept at
 the project level so the module itself stays portable to any Drupal Commerce
 site.
 
+## Selecting the Dockerfile (explicit)
+
+In the Railway web service settings, set:
+
+- **Builder:** Dockerfile
+- **Dockerfile path:** `railway/Dockerfile`
+- **Build context:** `.` (repository root)
+
+Do not rely on automatic configuration discovery; select these explicitly.
+
 ## Deployed commit
 
 `108681f` (Railway deployment) on top of `6776c54` (clean-install fix).
@@ -17,23 +27,31 @@ site.
 
 ## Variables to set (values — never paste secrets into chat)
 
-| Variable | Purpose |
-|---|---|
-| `MYSQL_HOST` | From the MySQL service reference |
-| `MYSQL_PORT` | From the MySQL service reference (usually 3306) |
-| `MYSQL_DATABASE` | Demo database name |
-| `MYSQL_USER` | Demo database user |
-| `MYSQL_PASSWORD` | **Demo-owned database password** |
-| `MYSQL_ROOT_PASSWORD` | **Demo-owned root password** (MySQL plugin) |
-| `DRUPAL_HASH_SALT` | Long random value; `openssl rand -base64 48` |
-| `RAILWAY_PUBLIC_DOMAIN` | The actual Railway domain, e.g. `myapp.up.railway.app` |
-| `RAILWAY_ENVIRONMENT` | Any non-empty value (activates settings.railway.php) |
-| `PRODUCT_PHOTO_STUDIO_ENCRYPTION_KEY` | Only if using personal keys; skip for site-managed demo |
-| `IMAGE_API_KEY` | **Demo-owned image generation key** |
-| `ILMU_API_KEY` | **Demo-owned recognition/description key** |
+These names match `railway/settings.railway.php` exactly. Set the secret
+values only in the Railway dashboard; never commit them or paste them in chat.
+
+| Variable | Purpose | Secret? |
+|---|---|---|
+| `MYSQL_HOST` | Database host (MySQL service reference, e.g. `${{MySQL.MYSQL_HOST}}`) | No |
+| `MYSQL_PORT` | Database port (MySQL service reference, e.g. `${{MySQL.MYSQL_PORT}}`) | No |
+| `MYSQL_DATABASE` | Database name (e.g. `drupal`) | No |
+| `MYSQL_USER` | Database user (e.g. `drupal`) | No |
+| `MYSQL_PASSWORD` | Database password, **demo-owned** | **Yes** |
+| `MYSQL_ROOT_PASSWORD` | Root password for the MySQL plugin | **Yes** |
+| `DRUPAL_HASH_SALT` | Stable hash salt: `openssl rand -base64 48` | **Yes** |
+| `RAILWAY_PUBLIC_DOMAIN` | Actual Railway domain, e.g. `myapp.up.railway.app` | No |
+| `RAILWAY_ENVIRONMENT` | Any non-empty value; activates settings.railway.php | No |
+| `IMAGE_API_KEY` | Demo-owned image generation key | **Yes** |
+| `ILMU_API_KEY` | Demo-owned recognition/description key | **Yes** |
+| `PRODUCT_PHOTO_STUDIO_ENCRYPTION_KEY` | Only for personal-key mode; skip for this demo | **Yes** |
 
 Set the last two as the *names* in the module's provider settings
 (`/admin/config/media/product-photo-studio`) — the values live only in Railway.
+
+## Drush availability
+
+`drush/drush` is in the production `require` section, so `vendor/bin/drush`
+is available in the deployed image. No dev dependencies are installed.
 
 ## First install (one time, inside the web service shell)
 

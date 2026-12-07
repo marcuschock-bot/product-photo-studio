@@ -14,7 +14,9 @@
             "name": "drupal",
             "type": "composer",
             "url": "https://packages.drupal.org/8",
-            "only": ["drupal/*"]
+            "only": [
+                "drupal/*"
+            ]
         }
     ],
     "require": {
@@ -80,9 +82,7 @@
         "drupal/view_password": "^6",
         "drupal/views_infinite_scroll": "^2.0.3",
         "drupal/webform": "^6.3.1",
-        "drupal/yoast_seo": "^2.1"
-    },
-    "require-dev": {
+        "drupal/yoast_seo": "^2.1",
         "drush/drush": "^13.7"
     },
     "conflict": {
@@ -114,22 +114,48 @@
             "file-mapping": {
                 "[web-root]/example.gitignore": false
             },
-            "allowed-packages": ["drupal/drupal_cms_blank", "drupal/drupal_cms_site_template_base", "drupal/byte"]
+            "allowed-packages": [
+                "drupal/drupal_cms_blank",
+                "drupal/drupal_cms_site_template_base",
+                "drupal/byte"
+            ]
         },
         "installer-paths": {
-            "web/core": ["type:drupal-core"],
-            "web/libraries/{$name}": ["type:drupal-library"],
-            "web/modules/contrib/{$name}": ["type:drupal-module"],
-            "web/profiles/contrib/{$name}": ["type:drupal-profile"],
-            "web/themes/contrib/{$name}": ["type:drupal-theme"],
-            "./drush/Commands/contrib/{$name}": ["type:drupal-drush"],
-            "web/modules/custom/{$name}": ["type:drupal-custom-module"],
-            "web/profiles/custom/{$name}": ["type:drupal-custom-profile"],
-            "./recipes/{$name}": ["type:drupal-recipe"],
-            "web/themes/custom/{$name}": ["type:drupal-custom-theme"]
+            "web/core": [
+                "type:drupal-core"
+            ],
+            "web/libraries/{$name}": [
+                "type:drupal-library"
+            ],
+            "web/modules/contrib/{$name}": [
+                "type:drupal-module"
+            ],
+            "web/profiles/contrib/{$name}": [
+                "type:drupal-profile"
+            ],
+            "web/themes/contrib/{$name}": [
+                "type:drupal-theme"
+            ],
+            "./drush/Commands/contrib/{$name}": [
+                "type:drupal-drush"
+            ],
+            "web/modules/custom/{$name}": [
+                "type:drupal-custom-module"
+            ],
+            "web/profiles/custom/{$name}": [
+                "type:drupal-custom-profile"
+            ],
+            "./recipes/{$name}": [
+                "type:drupal-recipe"
+            ],
+            "web/themes/custom/{$name}": [
+                "type:drupal-custom-theme"
+            ]
         },
         "drupal-core-project-message": {
-            "include-keys": ["support"],
+            "include-keys": [
+                "support"
+            ],
             "post-create-project-cmd-message": [
                 "<bg=blue;fg=white>                                                   </>",
                 "<bg=blue;fg=white>  You're all set to get started with Drupal CMS!   </>",

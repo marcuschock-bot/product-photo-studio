@@ -24,17 +24,20 @@ WORKDIR /app
 # Build from the lockfile. Patches are applied by composer-patches here.
 COPY composer.json composer.lock patches.json patches.lock.json ./
 COPY patches/ patches/
-RUN composer install --no-dev --no-interaction --no-progress --optimize-autoloader
+# drush/drush is in require (not require-dev) so the production image has it.
+RUN composer install --no-interaction --no-progress --optimize-autoloader
 
 # Copy the application (scaffold files are Composer-supplied during install).
 COPY . .
 
 # Apache: serve web/ as the document root on Railway's PORT.
+# Use www-data explicitly so entrypoint-created dirs are worker-writable.
 ENV APACHE_DOCUMENT_ROOT=/app/web
 RUN set -eux; \
     a2enmod rewrite headers; \
     sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf; \
-    sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+    sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf; \
+    chown -R www-data:www-data /app/web/sites/default
 
 # Drupal settings and runtime entrypoint.
 COPY railway/settings.railway.php /app/web/sites/default/settings.railway.php

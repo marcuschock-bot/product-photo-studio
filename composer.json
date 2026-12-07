@@ -20,6 +20,7 @@
     "require": {
         "composer/composer": "^2.9.8",
         "composer/installers": "^2.3",
+        "cweagans/composer-patches": "^2.0",
         "drupal/altcha": "^1.1",
         "drupal/automatic_updates": "^4.1",
         "drupal/autosave_form": "^1.10",
@@ -27,6 +28,7 @@
         "drupal/canvas": "^1.11",
         "drupal/canvas_translate": "@alpha",
         "drupal/coffee": "^2",
+        "drupal/commerce": "^3.1",
         "drupal/core": "^11.4",
         "drupal/core-composer-scaffold": "11.4.14",
         "drupal/core-project-message": "11.4.14",
@@ -97,7 +99,8 @@
             "drupal/core-vendor-hardening": true,
             "drupal/site_template_helper": true,
             "php-http/discovery": true,
-            "symfony/runtime": true
+            "symfony/runtime": true,
+            "cweagans/composer-patches": true
         },
         "bin-dir": "vendor/bin",
         "sort-packages": true,

@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 
 /**
@@ -28,5 +29,77 @@ function product_photo_studio_page_attachments(array &$attachments): void {
   $route = \Drupal::routeMatch()->getRouteName() ?? '';
   if (str_starts_with($route, 'product_photo_studio.')) {
     $attachments['#attached']['library'][] = 'product_photo_studio/studio';
+  }
+}
+
+/**
+ * Implements hook_form_BASE_FORM_ID_alter() for commerce_product forms.
+ */
+function product_photo_studio_form_commerce_product_form_alter(array &$form, FormStateInterface $form_state): void {
+  $formObject = $form_state->getFormObject();
+  $entity = $formObject?->getEntity();
+  if (!$entity instanceof \Drupal\commerce_product\Entity\ProductInterface) {
+    return;
+  }
+
+  \Drupal::service('product_photo_studio.commerce_product_form_handler')->formAlter($form, $form_state);
+
+  if (!isset($form['product_photo_studio'])) {
+    return;
+  }
+
+  foreach (['submit', 'submit_continue'] as $action) {
+    $callbacks = $form['actions'][$action]['#submit'] ?? [];
+    $save = array_search('::save', $callbacks, TRUE);
+    if ($save !== FALSE) {
+      array_splice($callbacks, $save, 0, ['product_photo_studio_commerce_product_form_submit']);
+      $form['actions'][$action]['#submit'] = $callbacks;
+    }
+    else {
+      $form['actions'][$action]['#submit'][] = 'product_photo_studio_commerce_product_form_submit';
+    }
+  }
+}
+
+/**
+ * Adds selected studio media before Commerce saves the product.
+ */
+function product_photo_studio_commerce_product_form_submit(array $form, FormStateInterface $form_state): void {
+  $product = $form_state->getFormObject()->getEntity();
+  if (!$product instanceof \Drupal\commerce_product\Entity\ProductInterface || !$product->hasField('field_studio_images') || !$product->get('field_studio_images')->access('edit')) {
+    return;
+  }
+
+  $results = $form_state->get('product_photo_studio_results') ?? [];
+  $rows = $form_state->getValue(['product_photo_studio', 'results'], []);
+  $field = $product->get('field_studio_images');
+  $attached = array_map('intval', array_column($field->getValue(), 'target_id'));
+  $storage = \Drupal::entityTypeManager()->getStorage('media');
+  foreach ($rows as $mediaId => $row) {
+    if (empty($row['use']) || !isset($results[$mediaId])) {
+      continue;
+    }
+    $media = $storage->load($mediaId);
+    if ($media instanceof \Drupal\media\MediaInterface) {
+      $media->setPublished()->save();
+      if (!in_array((int) $mediaId, $attached, TRUE)) {
+        $field->appendItem(['target_id' => $mediaId]);
+      }
+    }
+  }
+}
+
+
+/**
+ * Implements hook_field_widget_complete_form_alter().
+ *
+ * Adds presentation-only helper text to the Studio images widget so merchants
+ * can tell it apart from Product Studio Photo's upload area. Nothing is stored
+ * in entity display configuration.
+ */
+function product_photo_studio_field_widget_complete_form_alter(array &$widget_complete_form, FormStateInterface $form_state, array $context): void {
+  $fieldDefinition = $context['items']?->getFieldDefinition() ?? NULL;
+  if ($fieldDefinition !== NULL && $fieldDefinition->getName() === 'field_studio_images') {
+    $widget_complete_form['#description'] = t('Choose previously saved images from the Media Library. To create a new studio image, upload photos in Product Studio Photo above.');
   }
 }

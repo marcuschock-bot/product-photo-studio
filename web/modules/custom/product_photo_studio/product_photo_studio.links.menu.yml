@@ -9,3 +9,17 @@ product_photo_studio.reviews:
   description: 'Review and publish generated studio photos.'
   route_name: product_photo_studio.reviews
   parent: system.admin_content
+
+product_photo_studio.prompt_settings:
+  title: 'Prompt Settings'
+  description: 'Manage photography prompt profiles for product categories.'
+  route_name: entity.product_studio_prompt_profile.collection
+  parent: commerce_product.configuration
+  weight: 20
+
+product_photo_studio.my_api_settings:
+  title: 'My API settings'
+  description: 'Manage your personal Product Studio API keys.'
+  route_name: product_photo_studio.my_api_settings
+  parent: product_photo_studio.overview
+  weight: 5

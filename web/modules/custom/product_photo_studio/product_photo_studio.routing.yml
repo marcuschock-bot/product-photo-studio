@@ -29,3 +29,51 @@ product_photo_studio.reviews:
     _title: 'Review studio photos'
   requirements:
     _permission: 'review product photo studio results'
+
+entity.product_studio_prompt_profile.collection:
+  path: '/admin/commerce/config/product-studio/prompt-settings'
+  defaults:
+    _entity_list: 'product_studio_prompt_profile'
+    _title: 'Prompt Settings'
+  requirements:
+    _permission: 'manage product photo studio prompt settings'
+
+entity.product_studio_prompt_profile.add_form:
+  path: '/admin/commerce/config/product-studio/prompt-settings/add'
+  defaults:
+    _entity_form: 'product_studio_prompt_profile.add'
+    _title: 'Add category'
+  requirements:
+    _permission: 'manage product photo studio prompt settings'
+
+entity.product_studio_prompt_profile.edit_form:
+  path: '/admin/commerce/config/product-studio/prompt-settings/{product_studio_prompt_profile}/edit'
+  defaults:
+    _entity_form: 'product_studio_prompt_profile.edit'
+    _title: 'Edit category'
+  requirements:
+    _permission: 'manage product photo studio prompt settings'
+
+entity.product_studio_prompt_profile.delete_form:
+  path: '/admin/commerce/config/product-studio/prompt-settings/{product_studio_prompt_profile}/delete'
+  defaults:
+    _entity_form: 'product_studio_prompt_profile.delete'
+    _title: 'Delete category'
+  requirements:
+    _permission: 'manage product photo studio prompt settings'
+
+product_photo_studio.prompt_default:
+  path: '/admin/commerce/config/product-studio/prompt-settings/default'
+  defaults:
+    _form: '\Drupal\product_photo_studio\Form\PromptDefaultForm'
+    _title: 'Set default prompt category'
+  requirements:
+    _permission: 'manage product photo studio prompt settings'
+
+product_photo_studio.my_api_settings:
+  path: '/product-studio/my-api-settings'
+  defaults:
+    _form: '\Drupal\product_photo_studio\Form\MyApiSettingsForm'
+    _title: 'My API settings'
+  requirements:
+    _permission: 'manage own product photo studio api keys'

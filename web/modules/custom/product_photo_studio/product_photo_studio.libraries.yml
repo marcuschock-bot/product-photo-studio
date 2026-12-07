@@ -3,3 +3,5 @@ studio:
   css:
     theme:
       css/studio.css: {}
+  js:
+    js/studio.js: {}

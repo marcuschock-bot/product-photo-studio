@@ -1,0 +1,53 @@
+product_photo_studio.settings:
+  type: config_object
+  label: 'Product Photo Studio settings'
+  mapping:
+    credential_mode:
+      type: string
+      label: 'Credential mode'
+    image_base_url:
+      type: string
+      label: 'Image API base URL'
+    image_model:
+      type: string
+      label: 'Image model'
+    image_key_env:
+      type: string
+      label: 'Image API key environment variable name'
+    description_model:
+      type: string
+      label: 'Description model'
+    description_provider_url:
+      type: string
+      label: 'Description provider base URL'
+    description_key_env:
+      type: string
+      label: 'Description API key environment variable name'
+
+product_photo_studio.prompt_settings:
+  type: config_object
+  label: 'Product Photo Studio prompt settings'
+  mapping:
+    default_profile_id:
+      type: string
+      label: 'Default prompt profile ID'
+
+product_photo_studio.prompt_profile.*:
+  type: config_entity
+  label: 'Prompt profile'
+  mapping:
+    id:
+      type: string
+      label: 'ID'
+    label:
+      type: label
+      label: 'Category'
+    recognitionDescription:
+      type: string
+      label: 'Recognition description'
+    prompt:
+      type: text
+      label: 'Photography prompt'
+    enabled:
+      type: boolean
+      label: 'Enabled'

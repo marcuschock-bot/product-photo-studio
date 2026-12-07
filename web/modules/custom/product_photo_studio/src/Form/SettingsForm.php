@@ -20,6 +20,17 @@ final class SettingsForm extends ConfigFormBase {
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $config = $this->config('product_photo_studio.settings');
 
+    $form['credential_mode'] = [
+      '#type' => 'radios',
+      '#title' => $this->t('Credential mode'),
+      '#options' => [
+        'site' => $this->t('Site-managed keys (environment variables; existing installs)'),
+        'personal' => $this->t('Personal keys (each merchant manages their own)'),
+      ],
+      '#default_value' => $config->get('credential_mode') ?? 'site',
+      '#description' => $this->t('Site mode preserves the existing environment-variable setup. Personal mode requires each user to configure their own keys; no site key is used as a fallback.'),
+    ];
+
     $form['image_base_url'] = [
       '#type' => 'url',
       '#title' => $this->t('Image API base URL'),
@@ -51,8 +62,8 @@ final class SettingsForm extends ConfigFormBase {
     $form['description_model'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Description model'),
-      '#description' => $this->t('A vision-capable chat model from your description provider.'),
-      '#default_value' => $config->get('description_model') ?? 'gpt-4.1-mini',
+      '#description' => $this->t('Use a vision-capable model from this provider. For api.ilmu.ai, use ilmu-vision-v1.3.'),
+      '#default_value' => $config->get('description_model') ?? (parse_url($config->get('description_provider_url') ?? 'https://api.ilmu.ai/v1', PHP_URL_HOST) === 'api.ilmu.ai' ? 'ilmu-vision-v1.3' : 'gpt-4.1-mini'),
       '#required' => TRUE,
     ];
     $form['description_provider_url'] = [
@@ -73,10 +84,11 @@ final class SettingsForm extends ConfigFormBase {
 
   public function submitForm(array &$form, FormStateInterface $form_state): void {
     $this->config('product_photo_studio.settings')
+      ->set('credential_mode', $form_state->getValue('credential_mode'))
       ->set('image_base_url', rtrim((string) $form_state->getValue('image_base_url'), '/'))
       ->set('image_model', $form_state->getValue('image_model'))
       ->set('image_key_env', $form_state->getValue('image_key_env'))
-      ->set('description_model', $form_state->getValue('description_model'))
+      ->set('description_model', trim((string) $form_state->getValue('description_model')))
       ->set('description_provider_url', rtrim((string) $form_state->getValue('description_provider_url'), '/'))
       ->set('description_key_env', $form_state->getValue('description_key_env'))
       ->save();

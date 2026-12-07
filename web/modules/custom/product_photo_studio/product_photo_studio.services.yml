@@ -6,3 +6,24 @@ services:
       - '@config.factory'
       - '@file_system'
       - '@entity_type.manager'
+      - '@product_photo_studio.api_key_resolver'
+
+  product_photo_studio.commerce_product_form_handler:
+    class: Drupal\product_photo_studio\Form\CommerceProductStudioFormHandler
+    arguments:
+      - '@entity_type.manager'
+      - '@current_user'
+      - '@product_photo_studio.image_provider'
+      - '@product_photo_studio.category_recognition'
+
+  product_photo_studio.category_recognition:
+    class: Drupal\product_photo_studio\Service\CategoryRecognition
+    arguments:
+      - '@http_client'
+      - '@entity_type.manager'
+      - '@config.factory'
+
+  product_photo_studio.api_key_resolver:
+    class: Drupal\product_photo_studio\Service\ApiKeyResolver
+    arguments:
+      - '@user.data'

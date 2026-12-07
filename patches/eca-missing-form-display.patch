@@ -1,0 +1,12 @@
+--- a/modules/render/src/Hook/RenderHooks.php
++++ b/modules/render/src/Hook/RenderHooks.php
+@@ -388,6 +388,9 @@
+         return;
+       }
+       $display = $form_object->getFormDisplay($form_state);
++      if ($display === NULL) {
++        return;
++      }
+       $this->triggerExtraField($form, $entity, $display, $display->getMode(), 'form');
+     }
+   }

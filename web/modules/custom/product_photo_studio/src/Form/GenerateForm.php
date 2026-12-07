@@ -127,6 +127,9 @@ final class GenerateForm extends FormBase {
         $view = $provider->analyzeView($file);
         $generated = $provider->generate($file, $preset, $details, $view);
         $description = $provider->describe($file, $details);
+        if ($description === '') {
+          $this->messenger()->addWarning($this->t('No description was returned for %filename. Check the description provider URL, vision model, API key and recent Drupal log messages.', ['%filename' => $file->getFilename()]));
+        }
         $media = $provider->saveToMedia($generated['data'], $description, $details, $file, $view);
         if ($media !== NULL) {
           $results++;

@@ -7,7 +7,7 @@ namespace Drupal\product_photo_studio\Service;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\product_photo_studio\EnvKey;
+use Drupal\product_photo_studio\Service\ApiKeyResolver;
 use Drupal\file\FileInterface;
 use GuzzleHttp\ClientInterface;
 use GuzzleHttp\Exception\GuzzleException;
@@ -20,17 +20,40 @@ final class ImageProvider {
 
   private const PROMPTS = [
     'white' => <<<'PROMPT'
-Edit the primary photo into one premium furniture catalog photograph that replicates the optical character of a 200mm telephoto lens on a full-frame camera, shot from approximately 6-10 meters away and framed tight. Apply the compression of a 200mm lens: strongly reduced near-to-far size differences, minimal converging verticals, edges of equal physical length rendered at nearly equal scale, and very shallow natural perspective distortion. Keep the same visible faces, elevation and framing intent as the source. Create a high-resolution 4K catalog photograph. Level accidental roll and straighten bowed edges only where the underlying parts are straight. Preserve deliberate curves, tapers, padding, proportions and component thickness. The result should read as a flat, honest, catalog-grade elevation of the product with only subtle depth cues — the unmistakable look of furniture photographed by a long lens from far away.
+Reconstruct the furniture from the source's visible construction and supplied dimensions. Correct its distorted projection before styling. Render from the same side and intentional elevation, from far enough away for a 200mm full-frame catalog look. Leave room around the whole silhouette unless the source is a deliberate detail. Keep depth readable along the side while reducing enlargement of the nearest corner. For a rectangular bed whose head and foot have equal physical widths, the projected foot width should be at most about 1.2 times the projected head width. Apply this only to corresponding widths across the same product. Keep the actual length, component thickness, headboard height and designed tapers. Render at 4K. Level accidental camera roll.
 
 Preserve material grain, stitching, hardware, colors, bedding and on-product items. Use neutral soft studio light, a classic seamless pure white (#FFFFFF) background and a subtle contact shadow directly beneath the product. Remove the room, tiles and clutter. Give a full-product view breathing room and preserve an intentional detail crop. Compare the result with the source for the same visible side, elevation and silhouette.
 PROMPT,
   ];
+
+  private const BED_STUDIO_PROMPT = <<<'PROMPT'
+Transform the bed and mattress in the input image into a standardized IKEA-style 3D CGI e-commerce product render on a 100% pure solid white (#FFFFFF) background.
+
+CAMERA & GEOMETRY:
+- Lens: 200mm telephoto studio projection (near-orthographic, zero wide-angle distortion, straight verticals).
+- Angle: Elevated 22-degree 3/4 view looking slightly down at the mattress.
+- Orientation:
+  * Standard beds: Foot facing bottom-left, headboard at back-right (footboard on viewer's left, long side rail on viewer's right).
+  * Daybeds/sofa-beds (long back rail): Broadside 3/4 angle facing bottom-right.
+- Framing: Centered in a 1:1 square canvas with 10% pure white margin on all sides.
+
+SUBJECT & PROPORTIONS:
+- Size Lock: Strictly preserve the input's true footprint ratio (keep Single beds narrow ~1:2 width-to-length; keep Queen/King wide). Never widen a Single bed.
+- Cleanup: Reconstruct the exact mattress thickness, sheet/fabric pattern, headboard shape, frame material, under-bed drawers, and legs from the input. Smooth messy wrinkles into a taut, tailored finish. Remove all room clutter, walls, floors, loose blankets, and extra pillows.
+
+LIGHTING & BACKGROUND:
+- Pure #FFFFFF cutout with crisp edges.
+- Bright, even 3D studio global illumination with subtle self-shading in crevices only. Zero floor drop shadows or reflections.
+PROMPT;
+
+  private const BED_STUDIO_GUIDE = 'Render the standardized IKEA-style 3D CGI bed view: 200mm near-orthographic projection, 22-degree elevation, standard bed foot facing lower-left with headboard back-right, daybed/sofa-bed broadside 3/4 facing lower-right, 1:1 square canvas with 10% white margin.';
 
   public function __construct(
     private readonly ClientInterface $httpClient,
     private readonly ConfigFactoryInterface $configFactory,
     private readonly FileSystemInterface $fileSystem,
     private readonly EntityTypeManagerInterface $entityTypeManager,
+    private readonly ApiKeyResolver $credentialResolver,
   ) {}
 
   public function getPresets(): array {
@@ -39,32 +62,55 @@ PROMPT,
     ];
   }
 
-  public function isConfigured(): bool {
+  public function isConfigured(?int $uid = NULL): bool {
+    $uid ??= (int) \Drupal::currentUser()->id();
     $config = $this->configFactory->get('product_photo_studio.settings');
-    return (bool) $config->get('image_base_url') && EnvKey::get((string) $config->get('image_key_env')) !== NULL;
+    return (bool) $config->get('image_base_url') && $this->credentialResolver->hasCredential('image', $uid);
   }
 
   public function generate(FileInterface $source, string $preset, array $details = [], ?array $view = NULL): array {
+    return $this->generateWithPrompt($source, $this->buildPrompt($preset, $view, $details), $details, $view);
+  }
+
+  /**
+   * Generates an edit using the merchant's saved photography prompt.
+   *
+   * The saved prompt fully controls photographic treatment (background,
+   * lighting, shadows, presentation). Generic product-fidelity and
+   * source-viewpoint rules are appended without overriding it.
+   */
+  public function generateWithPrompt(FileInterface $source, string $customPrompt, array $details = [], ?array $view = NULL): array {
     $config = $this->configFactory->get('product_photo_studio.settings');
-    $apiKey = EnvKey::get((string) $config->get('image_key_env')) ?? '';
+    $apiKey = $this->credentialResolver->getCredential('image', (int) \Drupal::currentUser()->id()) ?? '';
     if ($apiKey === '') {
-      throw new \RuntimeException('Image API key environment variable is not set.');
+      throw new \RuntimeException('Your Studio image generation key is not configured. Add it on My API settings.');
     }
     $uri = $source->getFileUri();
     $path = $this->fileSystem->realpath($uri);
     if ($path === FALSE) {
       throw new \RuntimeException('Cannot read the uploaded file.');
     }
-    $prompt = $this->buildPrompt($preset, $view);
+    $prompt = $customPrompt . "\n\n" . $this->genericFidelitySpec($view);
     $dimensions = array_intersect_key($details, array_flip(['length_cm', 'width_cm', 'height_cm']));
     $measurements = $this->formatDetails($dimensions);
-    if ($measurements !== 'none provided') {
+    if ($measurements !== 'none provided' && ($view['furniture_type'] ?? '') !== 'bed') {
       $prompt .= "\nUse these physical dimensions for the product proportions: " . $measurements . ". Keep measurements off the image.";
     }
+    if (\Drupal::state()->get('product_photo_studio.test_mode') === TRUE) {
+      // Record the exact prompt and source bytes that would be sent to the
+      // editor, then return a deterministic image without contacting any
+      // provider. Capturing the bytes catches a swapped photo.
+      \Drupal::state()->set('product_photo_studio_test_last_requests', array_merge(
+        (array) \Drupal::state()->get('product_photo_studio_test_last_requests', []),
+        [['prompt' => $prompt, 'source_bytes' => (string) file_get_contents($path)]]
+      ));
+      return ['data' => $this->testPng(), 'visual_review' => 'pass'];
+    }
+
     $feedback = '';
     for ($attempt = 0; $attempt < 2; $attempt++) {
       $result = $this->editImage($path, $prompt . $feedback, $apiKey);
-      $review = $this->reviewEdit($path, $result['data']);
+      $review = $this->reviewEdit($path, $result['data'], $view, $details);
       if ($review['verdict'] !== 'retry') {
         $result['visual_review'] = $review['verdict'];
         return $result;
@@ -129,21 +175,25 @@ PROMPT,
   /**
    * Compares the rendered pixels against the original before saving a draft.
    */
-  private function reviewEdit(string $path, string $candidate): array {
+  private function reviewEdit(string $path, string $candidate, ?array $view, array $details = []): array {
     $image = @getimagesizefromstring($candidate);
     if ($image === FALSE) {
       throw new \RuntimeException('Image provider returned unreadable image data.');
     }
     $config = $this->configFactory->get('product_photo_studio.settings');
-    $key = EnvKey::get((string) $config->get('description_key_env'));
+    $key = $this->credentialResolver->getCredential('description', (int) \Drupal::currentUser()->id());
     $manual = ['verdict' => 'manual'];
     if (!$key) {
       return $manual;
     }
 
     $instruction = <<<'REVIEW'
-Image 1 is the original furniture photo. Image 2 is the candidate catalog edit. Compare their actual pixels. First compare visible faces, the near corner, image-left/right rail, camera elevation and crop. A centered bed from the foot should still have the headboard directly behind the footboard. Opposite corner shots must retain their own rail. Then inspect the candidate for exaggerated foreground size relative to corresponding equal-width parts farther away, warped straight seams, lost product length, altered hardware or bedding, floating feet and remaining room or tiles. Allow natural depth, designed taper and contact shadows. If a clear defect is visible, return {"verdict":"retry","reason":"specific visible defect and its correction"}. If the evidence is ambiguous use {"verdict":"manual"}. Otherwise use {"verdict":"pass"}. Return only JSON.
+Image 1 is the original furniture photo. Image 2 is the candidate catalog edit. Compare their actual pixels. For standard beds, the foot must face the bottom-left, the footboard must appear on the viewer's left, and the long side rail on the viewer's right; daybeds/sofa-beds should use a broadside 3/4 angle facing bottom-right. Also verify the input footprint ratio is preserved without widening a Single bed. Then inspect the candidate for exaggerated foreground size relative to corresponding equal-width parts farther away, warped straight seams, lost product length, altered hardware or bedding, floating feet and remaining room or tiles. Allow natural depth and designed taper, but reject floor drop shadows or reflections for bed renders. If a clear defect is visible, return {"verdict":"retry","reason":"specific visible defect and its correction"}. If the evidence is ambiguous use {"verdict":"manual"}. Otherwise use {"verdict":"pass"}. Return only JSON.
 REVIEW;
+    $isBed = ($view['furniture_type'] ?? '') === 'bed';
+    if ($isBed) {
+      $instruction .= "\n" . self::BED_STUDIO_GUIDE . ' Also return camera_elevation_degrees as the apparent downward viewing angle, bed_orientation as standard/daybed, foot_direction as lower-left/other, and white_margin_percent for the smallest horizontal and vertical white margin around the isolated bed. If these cannot be measured reliably, use manual.';
+    }
     $content = [['type' => 'text', 'text' => $instruction]];
     $source = file_get_contents($path);
     if ($source === FALSE) {
@@ -156,7 +206,7 @@ REVIEW;
       $response = $this->httpClient->request('POST', $config->get('description_provider_url') . '/chat/completions', [
         'headers' => ['Authorization' => 'Bearer ' . $key],
         'json' => [
-          'model' => $config->get('description_model') ?: 'gpt-4.1-mini',
+          'model' => $this->descriptionModel(),
           'messages' => [['role' => 'user', 'content' => $content]],
         ],
         'timeout' => 60,
@@ -164,7 +214,25 @@ REVIEW;
       $body = json_decode((string) $response->getBody(), TRUE);
       $text = $body['choices'][0]['message']['content'] ?? NULL;
       $review = is_string($text) ? json_decode(trim($text), TRUE) : NULL;
-      if (($review['verdict'] ?? NULL) === 'pass') {
+      if (!$isBed && ($review['verdict'] ?? NULL) === 'pass') {
+        return ['verdict' => 'pass'];
+      }
+      if ($isBed && ($review['verdict'] ?? NULL) === 'pass') {
+        $elevation = $review['camera_elevation_degrees'] ?? NULL;
+        $footDirection = $review['foot_direction'] ?? NULL;
+        $margin = $review['white_margin_percent'] ?? NULL;
+        if (!is_numeric($elevation) || !is_string($footDirection) || !is_numeric($margin)) {
+          return $manual;
+        }
+        if ($elevation < 16 || $elevation > 28) {
+          return ['verdict' => 'retry', 'reason' => 'The camera elevation is not close to 22 degrees. Render the standardized IKEA-style 3D CGI 3/4 view while preserving size classification and materials.'];
+        }
+        if (($review['bed_orientation'] ?? NULL) === 'standard' && $footDirection !== 'lower-left') {
+          return ['verdict' => 'retry', 'reason' => 'The foot is not facing the bottom-left. Rotate the standard bed so the foot faces bottom-left and the headboard sits back right.'];
+        }
+        if ($margin < 6 || $margin > 14) {
+          return ['verdict' => 'retry', 'reason' => 'The white margin is not close to 10%. Center the complete isolated bed on the square canvas with approximately 10% white margin on every side.'];
+        }
         return ['verdict' => 'pass'];
       }
       if (($review['verdict'] ?? NULL) === 'retry' && is_string($review['reason'] ?? NULL) && trim($review['reason']) !== '') {
@@ -178,14 +246,44 @@ REVIEW;
   }
 
   /**
+   * Industry-neutral fidelity and viewpoint rules for merchant prompts.
+   */
+  private function genericFidelitySpec(?array $view): string {
+    $lines = [
+      'PRODUCT FIDELITY (applies to every product):',
+      '- Preserve the actual item shape, proportions, materials, colors, visible details, branding, and label text exactly as shown.',
+      '- Do not add, remove, or merge components. Do not hallucinate features.',
+      '- Preserve the source viewpoint: a front view stays frontal, a side view stays on the same side, and a detail shot remains a detail shot.',
+      '- Correct only distracting perspective distortion evident in the source. Render straight lines straight.',
+    ];
+    $furnitureType = (string) ($view['furniture_type'] ?? 'other');
+    $specialized = match ($furnitureType) {
+      'bed' => 'Furniture-specific: preserve the real length-to-width ratio, mattress thickness, headboard silhouette, rail height, leg count and placement, and visible bedding. Preserve the IKEA-style 200mm near-orthographic catalog treatment for beds.',
+      'sofa' => 'Furniture-specific: preserve seat count, arm shape, cushion arrangement, upholstery texture, base geometry, and leg placement.',
+      'mattress' => 'Furniture-specific: preserve quilting pattern, side panel stitching, piping, corner construction, and label position and text.',
+      'chair' => 'Furniture-specific: preserve back height, seat depth, leg angle and count, and upholstery seams.',
+      'cabinet', 'table' => 'Furniture-specific: preserve drawer/door counts, panel alignment, handle positions, top thickness, edge profile, apron geometry, and leg taper and placement.',
+      default => '',
+    };
+    if ($specialized !== '') {
+      $lines[] = $specialized;
+    }
+    return implode("\n", $lines);
+  }
+
+  /**
    * Assembles the per-source prompt. The source view analysis, when available,
    * is embedded so the output preserves that source's own viewpoint.
    */
-  private function buildPrompt(string $preset, ?array $view): string {
+  private function buildPrompt(string $preset, ?array $view, array $details = []): string {
+    if (($view['furniture_type'] ?? '') === 'bed') {
+      return self::BED_STUDIO_PROMPT . "
+" . $this->bedAttributeSpec($view);
+    }
     $base = self::PROMPTS[$preset] ?? self::PROMPTS['white'];
     if ($view === NULL) {
       // Uncertain view: instruct preservation of whatever the source shows.
-      return $base . "\nVIEW AUTHORITY: preserve the exact viewpoint, camera side, visible faces, and elevation of the supplied source image. Do not rotate the product into a different view and do not default to a three-quarter angle.";
+      return $base . "\nVIEW AUTHORITY: preserve the view class, camera side, visible faces, and elevation of the supplied source image. Do not rotate the product into a different view and do not default to a three-quarter angle.";
     }
     $viewText = match ($view['view']) {
       'front' => 'Straight-on front view of the product, centered.',
@@ -228,7 +326,7 @@ REVIEW;
 
   public function analyzeView(FileInterface $source): ?array {
     $config = $this->configFactory->get('product_photo_studio.settings');
-    $apiKey = EnvKey::get((string) $config->get('description_key_env')) ?? '';
+    $apiKey = $this->credentialResolver->getCredential('description', (int) \Drupal::currentUser()->id()) ?? '';
     $path = $this->fileSystem->realpath($source->getFileUri());
     if ($apiKey === '' || $path === FALSE) {
       return NULL;
@@ -239,11 +337,11 @@ REVIEW;
       $response = $this->httpClient->request('POST', $config->get('description_provider_url') . '/chat/completions', [
         'headers' => ['Authorization' => 'Bearer ' . $apiKey, 'Content-Type' => 'application/json'],
         'json' => [
-          'model' => (string) ($config->get('description_model') ?: 'gpt-4.1-mini'),
+          'model' => $this->descriptionModel(),
           'messages' => [
             ['role' => 'system', 'content' => 'You analyze product photos for an image editing pipeline. Reply ONLY with compact JSON, no markdown.'],
             ['role' => 'user', 'content' => [
-              ['type' => 'text', 'text' => 'Analyze this FURNITURE photo for an image editing pipeline. First identify the furniture type (bed, sofa, cabinet, mattress, chair, table, other). Then determine the camera viewpoint relative to the product. Reply exactly as JSON: {"furniture_type":"bed|sofa|cabinet|mattress|chair|table|other","view":"front|rear|side|three-quarter|overhead|detail|unknown","elevation":"low|level|high|unknown","landmarks":"one or two sentences using image-left and image-right, naming the furniture parts visible (headboard, footboard, armrest, seat rail, drawer face, door panel)","correction":"one concrete optical correction based on visible product edges, or retain perspective if balanced","framing":"full product or detail crop"}. For a bed: a centered footboard with the headboard directly behind it is front-facing even when the mattress top is visible; name which long rail is visible. For a sofa or chair: name the armrest and seat orientation. For a cabinet: name the door/drawer faces visible. Use unknown when evidence is weak. Do not guess product dimensions.'],
+              ['type' => 'text', 'text' => 'Analyze this FURNITURE photo for an image editing pipeline. Reply ONLY with compact JSON, no markdown. Base structure: {"furniture_type":"bed|sofa|cabinet|mattress|chair|table|other","view":"front|rear|side|three-quarter|overhead|detail|unknown","elevation":"low|level|high|unknown","landmarks":"one or two sentences","correction":"one concrete optical correction or retain perspective if balanced","framing":"full product or detail crop"}. If furniture_type is bed, also include exactly: {"bed_orientation":"standard|daybed","footprint_ratio":0.00,"mattress_thickness_cm":0,"headboard":{"shape":"string","height_cm":0,"material":"string","color":"#hex"},"frame":{"material":"string","color":"#hex","drawers":0},"legs":{"style":"string","height_cm":0,"material":"string"},"bedding":{"type":"string","color":"#hex","pattern":"string"}}. Estimate footprint_ratio from visible proportions corrected for perspective (width divided by length); single beds are about 0.43, queen about 0.80, king about 0.94. Estimate measurements from visible scale cues; use 0 for unknown numbers and unknown for unknown strings. Colors must be hex codes sampled from the image. Do not guess absolute dimensions beyond these estimates.'],
               ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $mime . ';base64,' . $data]],
             ]],
           ],
@@ -267,7 +365,7 @@ REVIEW;
         'correction' => is_string($parsed['correction'] ?? NULL) ? $parsed['correction'] : '',
         'landmarks' => (string) ($parsed['landmarks'] ?? ''),
         'framing' => (string) ($parsed['framing'] ?? 'full product'),
-      ];
+      ] + $this->normalizeBedAttributes($parsed);
     }
     catch (GuzzleException $e) {
       \Drupal::logger('product_photo_studio')->warning('View analysis failed: @msg', ['@msg' => $e->getMessage()]);
@@ -275,12 +373,89 @@ REVIEW;
     }
   }
 
+  /**
+   * Normalizes the model's structured bed attributes for prompt assembly.
+   */
+  private function normalizeBedAttributes(array $parsed): array {
+    if (($parsed['furniture_type'] ?? '') !== 'bed') {
+      return [];
+    }
+    $defaults = [
+      'bed_orientation' => 'standard',
+      'footprint_ratio' => 0.0,
+      'mattress_thickness_cm' => 0,
+      'headboard' => ['shape' => 'unknown', 'height_cm' => 0, 'material' => 'unknown', 'color' => '#FFFFFF'],
+      'frame' => ['material' => 'unknown', 'color' => '#FFFFFF', 'drawers' => 0],
+      'legs' => ['style' => 'unknown', 'height_cm' => 0, 'material' => 'unknown'],
+      'bedding' => ['type' => 'unknown', 'color' => '#FFFFFF', 'pattern' => 'unknown'],
+    ];
+    $result = [];
+    foreach ($defaults as $key => $default) {
+      $value = $parsed[$key] ?? $default;
+      $result[$key] = is_array($default) && is_array($value)
+        ? array_merge($default, $value)
+        : (is_scalar($value) ? $value : $default);
+    }
+    $result['footprint_ratio'] = (float) $result['footprint_ratio'];
+    $result['mattress_thickness_cm'] = (float) $result['mattress_thickness_cm'];
+    return $result;
+  }
+
+  /**
+   * Builds the numeric and structured constraints that lock bed geometry.
+   */
+  private function bedAttributeSpec(array $view): string {
+    $ratio = (float) ($view['footprint_ratio'] ?? 0);
+    $orientation = (string) ($view['bed_orientation'] ?? 'standard');
+    $mattress = (float) ($view['mattress_thickness_cm'] ?? 0);
+    $headboard = (array) ($view['headboard'] ?? []);
+    $frame = (array) ($view['frame'] ?? []);
+    $legs = (array) ($view['legs'] ?? []);
+    $bedding = (array) ($view['bedding'] ?? []);
+
+    $lines = [
+      'STRUCTURED SUBJECT LOCK (from image analysis):',
+      '- Bed orientation: ' . $orientation,
+    ];
+    if ($ratio > 0) {
+      $lines[] = sprintf('- FOOTPRINT LOCK: width-to-length ratio = %.2f. The rendered bed must visibly preserve this ratio. Never widen a narrow bed.', $ratio);
+    }
+    if ($mattress > 0) {
+      $lines[] = sprintf('- Mattress thickness: approximately %d cm.', (int) round($mattress));
+    }
+    if (!empty($headboard['shape'])) {
+      $lines[] = sprintf('- Headboard: %s shape, %s material, %s color%s.', $headboard['shape'], $headboard['material'] ?? 'unknown', $headboard['color'] ?? '#FFFFFF', ((float) ($headboard['height_cm'] ?? 0)) > 0 ? sprintf(', approximately %d cm high', (int) round((float) $headboard['height_cm'])) : '');
+    }
+    if (!empty($frame['material'])) {
+      $lines[] = sprintf('- Frame: %s material, %s color, %d drawer(s).', $frame['material'], $frame['color'] ?? '#FFFFFF', (int) ($frame['drawers'] ?? 0));
+    }
+    if (!empty($legs['style'])) {
+      $lines[] = sprintf('- Legs: %s style, %s material%s.', $legs['style'], $legs['material'] ?? 'unknown', ((float) ($legs['height_cm'] ?? 0)) > 0 ? sprintf(', approximately %d cm high', (int) round((float) $legs['height_cm'])) : '');
+    }
+    if (!empty($bedding['type'])) {
+      $lines[] = sprintf('- Bedding: %s, %s color, %s pattern.', $bedding['type'], $bedding['color'] ?? '#FFFFFF', $bedding['pattern'] ?? 'unknown');
+    }
+    return implode("
+", $lines);
+  }
+
+  public function descriptionModelForTests(): string {
+    return $this->descriptionModel();
+  }
+
+  private function descriptionModel(): string {
+    $config = $this->configFactory->get('product_photo_studio.settings');
+    $host = parse_url((string) $config->get('description_provider_url'), PHP_URL_HOST);
+    return trim((string) $config->get('description_model')) ?: ($host === 'api.ilmu.ai' ? 'ilmu-vision-v1.3' : 'gpt-4.1-mini');
+  }
+
   public function describe(FileInterface $image, array $details = []): string {
     $config = $this->configFactory->get('product_photo_studio.settings');
-    $apiKey = EnvKey::get((string) $config->get('description_key_env')) ?? '';
+    $apiKey = $this->credentialResolver->getCredential('description', (int) \Drupal::currentUser()->id()) ?? '';
     $uri = $image->getFileUri();
     $path = $this->fileSystem->realpath($uri);
     if ($apiKey === '' || $path === FALSE) {
+      \Drupal::logger('product_photo_studio')->warning($apiKey === '' ? 'Description skipped: API key unavailable.' : 'Description skipped: source file unavailable.');
       return '';
     }
     $mime = finfo_file(finfo_open(FILEINFO_MIME_TYPE), $path) ?: 'image/png';
@@ -289,7 +464,7 @@ REVIEW;
       $response = $this->httpClient->request('POST', $config->get('description_provider_url') . '/chat/completions', [
         'headers' => ['Authorization' => 'Bearer ' . $apiKey, 'Content-Type' => 'application/json'],
         'json' => [
-          'model' => (string) ($config->get('description_model') ?: 'gpt-4.1-mini'),
+          'model' => $this->descriptionModel(),
           'messages' => [
             ['role' => 'system', 'content' => 'You write concise e-commerce product descriptions for WordPress/WooCommerce product pages. Reply with plain text only.'],
             ['role' => 'user', 'content' => [
@@ -303,7 +478,11 @@ REVIEW;
       $body = (string) $response->getBody();
       $json = json_decode($body, TRUE);
       $text = $json['choices'][0]['message']['content'] ?? NULL;
-      return is_string($text) ? trim($text) : '';
+      if (!is_string($text) || trim($text) === '') {
+        \Drupal::logger('product_photo_studio')->warning('Description provider returned no text for model @model.', ['@model' => $this->descriptionModel()]);
+        return '';
+      }
+      return trim($text);
     }
     catch (GuzzleException $e) {
       \Drupal::logger('product_photo_studio')->warning('Description API failed: @msg', ['@msg' => $e->getMessage()]);
@@ -319,6 +498,19 @@ REVIEW;
     if (!empty($details['weight_kg'])) { $parts[] = 'weight ' . $details['weight_kg'] . 'kg'; }
     if (!empty($details['material'])) { $parts[] = 'material: ' . $details['material']; }
     return $parts === [] ? 'none provided' : implode('; ', $parts);
+  }
+
+  /**
+   * Returns a deterministic PNG for test mode.
+   */
+  private function testPng(): string {
+    $im = imagecreatetruecolor(64, 64);
+    imagefill($im, 0, 0, imagecolorallocate($im, 240, 240, 240));
+    ob_start();
+    imagepng($im, NULL, 6);
+    $data = (string) ob_get_clean();
+    imagedestroy($im);
+    return $data;
   }
 
   private function parseResponse(ResponseInterface $response): array {
@@ -341,21 +533,32 @@ REVIEW;
   }
 
   /**
-   * Delivers an opaque PNG at 4K UHD or larger in the original orientation.
+   * Delivers an opaque 4K PNG; beds use a square canvas and 10% margin.
    */
-  private function prepareCatalogPng(string $data): string {
+  private function prepareCatalogPng(string $data, bool $square = FALSE): string {
     $source = @imagecreatefromstring($data);
     if ($source === FALSE) {
       throw new \RuntimeException('Could not decode the generated product photo.');
     }
     $width = imagesx($source);
     $height = imagesy($source);
-    $scale = max(1, 3840 / max($width, $height));
-    $scaledWidth = (int) round($width * $scale);
-    $scaledHeight = (int) round($height * $scale);
-    $canvasWidth = max(2160, $scaledWidth);
-    $canvasHeight = max(2160, $scaledHeight);
-    $canvas = imagecreatetruecolor($canvasWidth, $canvasHeight);
+    if ($square) {
+      $canvasSize = 3840;
+      $contentSize = (int) floor($canvasSize * 0.90);
+      $scale = min($contentSize / $width, $contentSize / $height, 1);
+      $scaledWidth = max(1, (int) round($width * $scale));
+      $scaledHeight = max(1, (int) round($height * $scale));
+      $canvas = imagecreatetruecolor($canvasSize, $canvasSize);
+      $canvasWidth = $canvasHeight = $canvasSize;
+    }
+    else {
+      $scale = max(1, 3840 / max($width, $height));
+      $scaledWidth = (int) round($width * $scale);
+      $scaledHeight = (int) round($height * $scale);
+      $canvasWidth = max(2160, $scaledWidth);
+      $canvasHeight = max(2160, $scaledHeight);
+      $canvas = imagecreatetruecolor($canvasWidth, $canvasHeight);
+    }
     if ($canvas === FALSE) {
       throw new \RuntimeException('Could not allocate the 4K product canvas.');
     }
@@ -394,7 +597,7 @@ REVIEW;
     $viewTag = $viewParts !== [] ? '-' . preg_replace('/[^a-z0-9]+/i', '-', strtolower(implode('-', $viewParts))) : '';
     $filename = 'studio-' . date('Ymd-His') . $sourceTag . $viewTag . '-' . bin2hex(random_bytes(4)) . '.png';
     $destination = $directory . '/' . $filename;
-    $imageData = $this->prepareCatalogPng($imageData);
+    $imageData = $this->prepareCatalogPng($imageData, ($view['furniture_type'] ?? '') === 'bed');
     if (file_put_contents($destination, $imageData) !== strlen($imageData)) {
       throw new \RuntimeException('Could not save the complete 4K studio photo.');
     }

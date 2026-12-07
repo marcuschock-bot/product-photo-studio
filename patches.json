@@ -1,0 +1,7 @@
+{
+    "patches": {
+        "drupal/eca": {
+            "Skip form extra fields when no form display is available": "patches/eca-missing-form-display.patch"
+        }
+    }
+}

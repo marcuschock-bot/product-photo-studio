@@ -9,4 +9,13 @@
 
 'review product photo studio results':
   title: 'Review and publish studio photos'
-  description: 'Approve, edit, or publish generated images from the review queue.'
+  description: 'Approve, edit, or publish generated studio photos.'
+
+'manage product photo studio prompt settings':
+  title: 'Manage Product Studio prompt settings'
+  description: 'Create, edit, delete, and choose the default photography prompt profile.'
+  restrict access: true
+
+'manage own product photo studio api keys':
+  title: 'Manage own Product Studio API keys'
+  description: 'Add, replace, or remove personal API keys for Product Studio.'

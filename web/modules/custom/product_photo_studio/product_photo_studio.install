@@ -15,16 +15,148 @@ use Drupal\field\Entity\FieldStorageConfig;
  */
 function product_photo_studio_install(): void {
   _product_photo_studio_ensure_flag();
+  _product_photo_studio_ensure_commerce_product_image_field();
 }
 
 /**
- * Creates field_studio_generated on image media for existing sites.
- *
- * Sites that enabled the module before the field existed never saw update_1001,
- * so this runs unconditionally on every update pass. It is idempotent.
+ * Creates missing fields for existing sites. Idempotent.
  */
-function product_photo_studio_update_1002(): void {
+function product_photo_studio_update_11001(): void {
   _product_photo_studio_ensure_flag();
+  _product_photo_studio_ensure_commerce_product_image_field();
+}
+
+/**
+ * Provisions the studio_single product type for existing sites.
+ */
+function product_photo_studio_update_11002(): void {
+  _product_photo_studio_ensure_commerce_product_image_field();
+}
+
+/**
+ * Initializes the prompt-settings config object.
+ */
+function product_photo_studio_update_11003(): void {
+  _product_photo_studio_ensure_prompt_settings();
+}
+
+/**
+ * Removes the presentation-only helper from stored form display config.
+ */
+function product_photo_studio_update_11004(): void {
+  $storage = \Drupal::entityTypeManager()->getStorage('entity_form_display');
+  $ids = $storage->getQuery()
+    ->accessCheck(FALSE)
+    ->condition('targetEntityType', 'commerce_product')
+    ->execute();
+  foreach ($storage->loadMultiple($ids) as $display) {
+    $component = $display->getComponent('field_studio_images');
+    if (isset($component['third_party_settings']['product_photo_studio'])) {
+      unset($component['third_party_settings']['product_photo_studio']);
+      if ($component['third_party_settings'] === []) {
+        unset($component['third_party_settings']);
+      }
+      $display->setComponent('field_studio_images', $component)->save();
+    }
+  }
+}
+
+/**
+ * Ensures the prompt settings config object exists.
+ */
+function _product_photo_studio_ensure_prompt_settings(): void {
+  \Drupal::configFactory()->getEditable('product_photo_studio.prompt_settings')
+    ->set('default_profile_id', '')
+    ->save();
+}
+
+/**
+ * Creates a media reference field for generated studio images.
+ */
+function _product_photo_studio_ensure_commerce_product_image_field(): void {
+  if (!\Drupal::moduleHandler()->moduleExists('commerce_product')) {
+    return;
+  }
+
+  _product_photo_studio_ensure_studio_single_product_type();
+
+  $storage = FieldStorageConfig::loadByName('commerce_product', 'field_studio_images');
+  if ($storage === NULL) {
+    FieldStorageConfig::create([
+      'entity_type' => 'commerce_product',
+      'field_name' => 'field_studio_images',
+      'type' => 'entity_reference',
+      'settings' => ['target_type' => 'media'],
+      'cardinality' => -1,
+      'persist_with_no_fields' => TRUE,
+    ])->save();
+  }
+
+  $productTypes = \Drupal::service('entity_type.bundle.info')->getBundleInfo('commerce_product');
+  foreach (array_keys($productTypes) as $bundle) {
+    $config = FieldConfig::loadByName('commerce_product', $bundle, 'field_studio_images');
+    if ($config === NULL) {
+      FieldConfig::create([
+        'entity_type' => 'commerce_product',
+        'field_name' => 'field_studio_images',
+        'bundle' => $bundle,
+        'label' => 'Studio images',
+        'required' => FALSE,
+        'settings' => [
+          'handler' => 'default:media',
+          'handler_settings' => [
+            'target_bundles' => ['image' => 'image'],
+          ],
+        ],
+      ])->save();
+
+      \Drupal::service('entity_display.repository')
+        ->getFormDisplay('commerce_product', $bundle, 'default')
+        ->setComponent('field_studio_images', [
+          'type' => 'media_library_widget',
+          'weight' => 15,
+        ])
+        ->save();
+
+      \Drupal::service('entity_display.repository')
+        ->getViewDisplay('commerce_product', $bundle, 'default')
+        ->setComponent('field_studio_images', [
+          'type' => 'media_thumbnail',
+          'weight' => 5,
+        ])
+        ->save();
+    }
+  }
+}
+
+/**
+ * Creates the single-SKU product type used by the Studio merchant workflow.
+ */
+function _product_photo_studio_ensure_studio_single_product_type(): void {
+  $storage = \Drupal::entityTypeManager()->getStorage('commerce_product_type');
+  if ($storage->load('studio_single') !== NULL) {
+    return;
+  }
+
+  $productType = \Drupal\commerce_product\Entity\ProductType::create([
+    'id' => 'studio_single',
+    'label' => 'Studio Product (single SKU)',
+    'description' => 'One SKU and one price, with Product Studio Photo generation.',
+    'variationTypes' => ['default'],
+    'multipleVariations' => FALSE,
+    'injectVariationFields' => TRUE,
+  ]);
+  $productType->save();
+
+  // Commerce's single-variation widget renders SKU and price inline on the
+  // Add Product form, alongside title and Product Studio Photo.
+  \Drupal::service('entity_display.repository')
+    ->getFormDisplay('commerce_product', 'studio_single', 'default')
+    ->setComponent('variations', [
+      'type' => 'commerce_product_single_variation',
+      'weight' => 2,
+    ])
+    ->save();
 }
 
 /**

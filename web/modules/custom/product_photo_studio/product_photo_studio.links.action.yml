@@ -1,6 +1,5 @@
-product_photo_studio.generate_action:
-  title: 'Generate a studio photo'
-  route_name: product_photo_studio.generate
+entity.product_studio_prompt_profile.add:
+  route_name: entity.product_studio_prompt_profile.add_form
+  title: 'Add category'
   appears_on:
-    - product_photo_studio.overview
-    - product_photo_studio.reviews
+    - entity.product_studio_prompt_profile.collection

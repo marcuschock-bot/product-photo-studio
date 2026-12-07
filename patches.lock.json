@@ -1,0 +1,17 @@
+{
+    "_hash": "67de93e4c52a3b08929afb096bc0072a7468739fb30132634b7c17769ad22d4b",
+    "patches": {
+        "drupal/eca": [
+            {
+                "package": "drupal/eca",
+                "description": "Skip form extra fields when no form display is available",
+                "url": "patches/eca-missing-form-display.patch",
+                "sha256": "8290b6eac5857b8148f33e1d9df33b4194682c6e1adbe4f7acbf64d2f3ac7537",
+                "depth": 1,
+                "extra": {
+                    "provenance": "patches-file:patches.json"
+                }
+            }
+        ]
+    }
+}

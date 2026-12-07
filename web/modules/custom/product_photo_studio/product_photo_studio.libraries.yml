@@ -8,3 +8,10 @@ studio:
   dependencies:
     - core/drupal
     - core/once
+
+workspace:
+  css:
+    theme:
+      css/workspace.css: {}
+  dependencies:
+    - product_photo_studio/studio

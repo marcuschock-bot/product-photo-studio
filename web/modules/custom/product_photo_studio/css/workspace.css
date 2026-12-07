@@ -1,0 +1,82 @@
+/* Attached only to Studio product and configuration routes. */
+main {
+  --studio-ink: #183c35;
+  --studio-paper: #f7f6ef;
+  --studio-line: #ccd4c7;
+  --studio-leaf: #d4ecc3;
+}
+main .page-title, main h1:first-of-type,
+.region-header .page-title, .region-header h1.page-title {
+  box-sizing: border-box;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-block: .5rem 1.6rem;
+  padding: clamp(1.4rem, 4vw, 3.4rem) clamp(1.1rem, 4vw, 3rem);
+  border-radius: 1rem;
+  background-color: #193e36;
+  background-image: repeating-radial-gradient(circle at 117% 145%, transparent 0 32px, #35584c 33px 34px, transparent 35px 52px);
+  color: #faf9f0;
+  font: 500 clamp(2rem, 4.6vw, 3.65rem)/1.08 Georgia, serif;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+main .page-title span { color: inherit; }
+main :is(.commerce-product-studio-single-add-form,.commerce-product-studio-single-edit-form,
+  #product-photo-studio-my-api-settings,#product-photo-studio-settings-form,
+  .studio-prompt-editor,.studio-overview) {
+  box-sizing: border-box;
+  padding: clamp(.9rem, 3vw, 2.3rem);
+  border: 1px solid var(--studio-line);
+  border-radius: 1rem;
+  background: var(--studio-paper);
+  color: var(--studio-ink);
+}
+main .product-photo-studio-commerce, main .studio-prompt-card {
+  background: white;
+  border: 1px solid var(--studio-line);
+  border-radius: .85rem;
+  box-shadow: 0 3px 10px #193e360a;
+}
+main .product-photo-studio-commerce > summary,
+main .studio-prompt-settings h2 {
+  color: var(--studio-ink);
+  font-family: Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
+}
+main .product-photo-studio-commerce .form-managed-file {
+  padding: .85rem;
+  border-radius: .6rem;
+  background: #f2f5ed;
+}
+main .studio-prompt-default {
+  border-color: var(--studio-line);
+  background: #e9efdf;
+}
+main .studio-prompt-card footer {
+  width: 100%;
+  padding-block-start: .8rem;
+  border-block-start: 1px solid var(--studio-line);
+}
+main .studio-prompt-card p { margin-block-end: 1rem; }
+main .studio-prompt-card footer a:last-child { margin-inline-start: auto; font-weight: 400; }
+main .studio-secondary-settings { gap: .5rem; }
+main .studio-secondary-settings a {
+  padding: .3rem .7rem;
+  border: 1px solid var(--studio-line);
+  border-radius: 2rem;
+  color: var(--studio-ink);
+  background: #fff;
+  text-decoration: none;
+}
+main .studio-secondary-settings a:hover,
+main .studio-secondary-settings a:focus-visible { background: var(--studio-leaf); }
+main .studio-overview p { margin-block-start: 0; }
+main .studio-overview .button { margin: .25rem .75rem .25rem 0; }
+main .product-photo-studio-comparison { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+main .product-photo-studio-comparison > :last-child { grid-column: 1 / -1; }
+main .product-photo-studio-commerce .product-photo-studio-generate { border-radius: .55rem; }
+@media (max-width: 38rem) {
+  main .product-photo-studio-comparison { padding: .75rem; gap: .5rem; }
+}

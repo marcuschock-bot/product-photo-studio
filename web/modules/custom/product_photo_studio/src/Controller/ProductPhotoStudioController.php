@@ -5,27 +5,32 @@ declare(strict_types=1);
 namespace Drupal\product_photo_studio\Controller;
 
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\product_photo_studio\Service\ImageProvider;
-use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\Core\Url;
 
 final class ProductPhotoStudioController extends ControllerBase {
 
-  public function __construct(private readonly ImageProvider $provider) {}
-
-  public static function create(ContainerInterface $container): static {
-    return new self($container->get('product_photo_studio.image_provider'));
-  }
-
   public function overview(): array {
-    $configured = $this->provider->isConfigured();
-    $status = $configured
-      ? '<p class="product-photo-studio__status">✅ Image provider is configured.</p>'
-      : '<p class="product-photo-studio__status">⚠️ Set your image API key environment variable first (see Admin → Configuration → Media → Product Photo Studio).</p>';
-
-    return [
-      '#markup' => '<h1>Product Photo Studio</h1><p>Upload product photos, choose a studio style, and generate shop-ready images with AI-written descriptions.</p>' . $status . '<p><a class="button button--primary" href="/product-studio/generate">Start a new photo</a></p>',
-      '#cache' => ['max-age' => 0],
+    $build = [
+      '#type' => 'container',
+      '#attributes' => ['class' => ['studio-overview']],
+      '#cache' => ['contexts' => ['user.permissions'], 'max-age' => 0],
+      'intro' => ['#type' => 'html_tag', '#tag' => 'p', '#value' => $this->t('Create a listing from product photos, or open the photo studio for a single image.')],
     ];
+    $actions = [
+      'product' => [$this->t('Add Studio Product'), Url::fromRoute('entity.commerce_product.add_form', ['commerce_product_type' => 'studio_single'])],
+      'photo' => [$this->t('Start a new photo'), Url::fromRoute('product_photo_studio.generate')],
+    ];
+    foreach ($actions as $key => [$title, $url]) {
+      if ($url->access()) {
+        $build[$key] = [
+          '#type' => 'link',
+          '#title' => $title,
+          '#url' => $url,
+          '#attributes' => ['class' => $key === 'product' ? ['button', 'button--primary'] : ['button']],
+        ];
+      }
+    }
+    return $build;
   }
 
 }

@@ -26,10 +26,17 @@ function product_photo_studio_help(string $route_name, RouteMatchInterface $rout
  * Implements hook_page_attachments() to load the studio stylesheet.
  */
 function product_photo_studio_page_attachments(array &$attachments): void {
-  $route = \Drupal::routeMatch()->getRouteName() ?? '';
+  $match = \Drupal::routeMatch();
+  $route = $match->getRouteName() ?? '';
   if (str_starts_with($route, 'product_photo_studio.')) {
     $attachments['#attached']['library'][] = 'product_photo_studio/studio';
   }
+  $isStudioProduct = ($route === 'entity.commerce_product.add_form' && $match->getRawParameter('commerce_product_type') === 'studio_single')
+    || ($route === 'entity.commerce_product.edit_form' && $match->getParameter('commerce_product')?->bundle() === 'studio_single');
+  if ($isStudioProduct || str_starts_with($route, 'product_photo_studio.') || str_starts_with($route, 'entity.product_studio_prompt_profile.')) {
+    $attachments['#attached']['library'][] = 'product_photo_studio/workspace';
+  }
+  $attachments['#cache']['contexts'][] = 'route';
 }
 
 /**

@@ -80,3 +80,14 @@ main .product-photo-studio-commerce .product-photo-studio-generate { border-radi
 @media (max-width: 38rem) {
   main .product-photo-studio-comparison { padding: .75rem; gap: .5rem; }
 }
+
+/* Commerce themes can render the studio panel before display widgets. */
+.commerce-product-studio-single-add-form .layout-region--commerce-main > .layout-region__content {
+  display: flex;
+  flex-direction: column;
+}
+.commerce-product-studio-single-add-form .field--name-title { order: -4; }
+.commerce-product-studio-single-add-form .product-photo-studio-commerce { order: -3; }
+.commerce-product-studio-single-add-form .field--name-field-studio-description { order: -2; }
+.commerce-product-studio-single-add-form .field--name-variations { order: -1; }
+.commerce-product-studio-single-add-form .field--name-field-studio-images { order: 1; }

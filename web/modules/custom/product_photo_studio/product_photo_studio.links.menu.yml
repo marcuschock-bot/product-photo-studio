@@ -21,7 +21,8 @@ product_photo_studio.my_api_settings:
   title: 'My API settings'
   description: 'Manage your personal Product Studio API keys.'
   route_name: product_photo_studio.my_api_settings
-  parent: product_photo_studio.overview
+  parent: product_photo_studio.add_product
+  menu_name: main
   weight: 5
 
 product_photo_studio.add_product:
@@ -35,4 +36,5 @@ product_photo_studio.merchant_prompts:
   title: 'Prompt Settings'
   route_name: entity.product_studio_prompt_profile.collection
   menu_name: main
+  parent: product_photo_studio.add_product
   weight: 2

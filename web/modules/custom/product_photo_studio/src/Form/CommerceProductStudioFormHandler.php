@@ -80,9 +80,14 @@ final class CommerceProductStudioFormHandler {
       '#attributes' => ['class' => ['product-photo-studio-instruction']],
     ];
 
+    $form['product_photo_studio']['settings'] = [
+      '#type' => 'container',
+      '#weight' => -25,
+      '#attributes' => ['class' => ['studio-secondary-settings']],
+    ];
     $promptSettings = \Drupal\Core\Url::fromRoute('entity.product_studio_prompt_profile.collection');
     if ($promptSettings->access($this->currentUser)) {
-      $form['product_photo_studio']['prompt_settings'] = [
+      $form['product_photo_studio']['settings']['prompt_settings'] = [
         '#type' => 'link',
         '#title' => $this->t('Prompt Settings'),
         '#url' => $promptSettings,
@@ -128,12 +133,12 @@ final class CommerceProductStudioFormHandler {
     }
 
     if ($this->currentUser->hasPermission('manage own product photo studio api keys')) {
-      $form['product_photo_studio']['my_api_settings'] = [
+      $form['product_photo_studio']['settings']['my_api_settings'] = [
         '#type' => 'link',
         '#title' => $this->t('My API settings'),
         '#url' => \Drupal\Core\Url::fromRoute('product_photo_studio.my_api_settings'),
         '#weight' => $statusWeight++,
-        '#attributes' => ['class' => ['product-photo-studio-settings-link']],
+        '#attributes' => ['target' => '_blank', 'rel' => 'noopener'],
       ];
     }
 
@@ -179,6 +184,16 @@ final class CommerceProductStudioFormHandler {
 
     $this->buildResultTable($form['product_photo_studio'], $form_state->get('product_photo_studio_results') ?? []);
 
+    if (isset($form['field_studio_description']) && ($form['field_studio_description']['#access'] ?? TRUE)) {
+      $form['product_photo_studio']['describe'] = [
+        '#type' => 'submit',
+        '#value' => $this->t('Write AI description'),
+        '#name' => 'studio_write_description',
+        '#limit_validation_errors' => [['product_photo_studio', 'photos']],
+        '#submit' => [[static::class, 'submitDescription']],
+      ];
+    }
+
     $form['product_photo_studio']['generate'] = [
       '#type' => 'submit',
       '#value' => $this->t('Generate studio photos'),
@@ -192,6 +207,30 @@ final class CommerceProductStudioFormHandler {
         'data-drupal-selector' => 'product-photo-studio-generate',
       ],
     ];
+  }
+
+  public static function submitDescription(array &$form, FormStateInterface $form_state): void {
+    $form_state->setRebuild(TRUE);
+    $input = $form_state->getUserInput();
+    if (trim((string) ($input['field_studio_description'][0]['value'] ?? '')) !== '') {
+      \Drupal::messenger()->addWarning(t('Clear the current product description before requesting another draft.'));
+      return;
+    }
+    $ids = self::uploadedFids($form_state);
+    $file = $ids ? \Drupal::entityTypeManager()->getStorage('file')->load(reset($ids)) : NULL;
+    if (!$file instanceof FileInterface) {
+      \Drupal::messenger()->addWarning(t('Upload a reference photo first.'));
+      return;
+    }
+    $handler = \Drupal::service('product_photo_studio.commerce_product_form_handler');
+    $draft = $handler->provider->describe($file);
+    if (trim($draft) === '') {
+      \Drupal::messenger()->addError(t('Could not draft a description. Check the recognition API settings or enter a description below.'));
+      return;
+    }
+    $input['field_studio_description'][0]['value'] = $draft;
+    $form_state->setUserInput($input);
+    \Drupal::messenger()->addStatus(t('Review the draft in Product description before saving.'));
   }
 
   /**

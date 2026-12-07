@@ -466,9 +466,9 @@ REVIEW;
         'json' => [
           'model' => $this->descriptionModel(),
           'messages' => [
-            ['role' => 'system', 'content' => 'You write concise e-commerce product descriptions for WordPress/WooCommerce product pages. Reply with plain text only.'],
+            ['role' => 'system', 'content' => 'You write concise e-commerce product descriptions for online product listings. Reply with plain text only.'],
             ['role' => 'user', 'content' => [
-              ['type' => 'text', 'text' => sprintf('Write a 60-80 word furniture product description for this product photo. Mention likely use cases. Use ONLY the measurements provided here, do not invent any: %s', $this->formatDetails($details))],
+              ['type' => 'text', 'text' => sprintf('Write a 60-80 word product description for this product photo. Describe visible features. Avoid unsupported claims about materials or performance. Use ONLY the measurements provided here, do not invent any: %s', $this->formatDetails($details))],
               ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $mime . ';base64,' . $data]],
             ]],
           ],

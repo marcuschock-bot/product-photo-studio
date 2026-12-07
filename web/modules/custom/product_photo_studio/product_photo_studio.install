@@ -17,6 +17,7 @@ function product_photo_studio_install(): void {
   _product_photo_studio_ensure_image_media_type();
   _product_photo_studio_ensure_flag();
   _product_photo_studio_ensure_commerce_product_image_field();
+  _product_photo_studio_ensure_description();
 }
 
 /**
@@ -226,5 +227,28 @@ function _product_photo_studio_ensure_flag(): void {
       'required' => FALSE,
       'default_value' => [['value' => 0]],
     ])->save();
+  }
+}
+
+
+/**
+ * Adds an editable listing description to Studio products.
+ */
+function product_photo_studio_update_11005(): void {
+  _product_photo_studio_ensure_description();
+}
+
+function _product_photo_studio_ensure_description(): void {
+  $field = 'field_studio_description';
+  $entity = 'commerce_product';
+  $bundle = 'studio_single';
+  if (!FieldStorageConfig::loadByName($entity, $field)) {
+    FieldStorageConfig::create(['entity_type' => $entity, 'field_name' => $field, 'type' => 'string_long'])->save();
+  }
+  if (!FieldConfig::loadByName($entity, $bundle, $field)) {
+    FieldConfig::create(['entity_type' => $entity, 'bundle' => $bundle, 'field_name' => $field, 'label' => 'Product description'])->save();
+    $displays = \Drupal::service('entity_display.repository');
+    $displays->getFormDisplay($entity, $bundle)->setComponent($field, ['type' => 'string_textarea', 'weight' => 14])->save();
+    $displays->getViewDisplay($entity, $bundle)->setComponent($field, ['type' => 'basic_string', 'label' => 'hidden'])->save();
   }
 }

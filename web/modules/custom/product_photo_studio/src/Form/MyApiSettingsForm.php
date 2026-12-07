@@ -42,10 +42,14 @@ final class MyApiSettingsForm extends FormBase {
     ];
 
     if ($mode === 'site') {
-      $form['site_note'] = [
-        '#type' => 'item',
-        '#markup' => $this->t('This site currently uses administrator-managed keys. Your personal settings below apply only when an administrator switches to personal mode.'),
-      ];
+      foreach (['description' => $this->t('Recognition and description writing'), 'image' => $this->t('Studio image generation')] as $purpose => $label) {
+        $form[$purpose] = [
+          '#type' => 'item',
+          '#title' => $label,
+          '#markup' => $this->resolver->hasCredential($purpose, $uid) ? $this->t('Configured') : $this->t('Setup needed'),
+        ];
+      }
+      return $form;
     }
 
     $form['storage_note'] = [
